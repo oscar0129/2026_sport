@@ -79,6 +79,28 @@
         .animate-float {
             animation: float 2.5s ease-in-out infinite;
         }
+        /* 地標標籤 Hover：放大、發光與提示文字（動畫套在內層，避免與 float 衝突） */
+        .marker-label .marker-pill {
+            transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.22s ease, filter 0.22s ease;
+            transform-origin: 50% 100%;
+        }
+        .marker-label:hover .marker-pill,
+        .marker-label.is-hover .marker-pill {
+            transform: scale(1.12);
+            box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.9), 0 0 22px 6px rgba(250, 204, 21, 0.75);
+            filter: saturate(1.15) brightness(1.06);
+        }
+        .marker-label .marker-tip {
+            left: 50%;
+            opacity: 0;
+            transform: translate(-50%, -5px);
+            transition: opacity 0.18s ease, transform 0.18s ease;
+        }
+        .marker-label:hover .marker-tip,
+        .marker-label.is-hover .marker-tip {
+            opacity: 1;
+            transform: translate(-50%, 0);
+        }
         /* 針對平板與手機橫向的細部適應 */
         @media (max-width: 1024px) {
             .tablet-compact-text {
@@ -94,6 +116,9 @@
 
     <!-- 3D 建築物浮動標記容器 -->
     <div id="labels-container" class="fixed inset-0 pointer-events-none overflow-hidden z-10"></div>
+
+    <!-- 彩帶與煙火特效畫布 (位於 3D 場景上方、UI 下方) -->
+    <canvas id="fx-canvas" class="fixed inset-0 pointer-events-none hidden" style="z-index: 15;"></canvas>
 
     <!-- 頂部標題與導覽列 (自適應手機 / 平板 / 電腦) -->
     <header class="fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-3.5 lg:p-4 flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-2 pointer-events-none">
@@ -127,6 +152,12 @@
             <button id="tts-toggle-btn" onclick="toggleTTS()" class="shrink-0 glass-panel hover:bg-white text-blue-600 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-md flex items-center gap-1.5 transition active:scale-95">
                 <span id="tts-icon">🔊</span> <span id="tts-text">語音：開</span>
             </button>
+            <button onclick="launchCelebration()" class="shrink-0 bg-gradient-to-r from-fuchsia-500 to-pink-500 hover:from-fuchsia-600 hover:to-pink-600 text-white px-3 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-md flex items-center gap-1.5 transition active:scale-95">
+                <span>🎉</span> 彩帶煙火
+            </button>
+            <button id="tour-toggle-btn" onclick="toggleTour()" class="shrink-0 glass-panel hover:bg-white text-emerald-600 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-md flex items-center gap-1.5 transition active:scale-95 border border-emerald-200">
+                <span id="tour-icon">🎬</span> <span id="tour-text">自動導覽</span>
+            </button>
         </div>
     </header>
 
@@ -152,26 +183,38 @@
 
     <!-- 建築物詳細資訊彈出視窗 (Modal / Drawer，自適應手機底部抽屜 / 平板與電腦右側浮動卡) -->
     <div id="info-card" class="hidden fixed inset-x-2.5 bottom-2.5 md:inset-auto md:right-4 md:bottom-20 md:w-[23rem] lg:w-96 z-30 glass-panel rounded-3xl shadow-2xl border border-white/80 overflow-hidden transition-all duration-300 transform translate-y-4 opacity-0">
-            <div class="bg-slate-50/90 rounded-2xl p-3 border border-slate-200/60">
-                <div class="text-xs font-bold text-slate-500 mb-2 flex items-center justify-between">
-                    <span class="flex items-center gap-1"><span>⏱️</span> 該區當日活動時程與重點</span>
-                    <button onclick="openScheduleModal('venues')" class="text-[11px] text-blue-600 hover:underline font-bold">查看全校總表 →</button>
+            <!-- 標題區（背景漸層由 JS 依地點切換） -->
+            <div id="info-header-bg" class="bg-gradient-to-r from-orange-500 to-amber-600 p-4 text-white flex justify-between items-start">
+                <div class="min-w-0 pr-2">
+                    <div id="info-badge" class="inline-block text-[10px] font-bold bg-black/20 px-2 py-0.5 rounded-full mb-1"></div>
+                    <h2 id="info-title" class="text-base sm:text-lg font-black leading-snug"></h2>
                 </div>
-                <ul id="info-highlights" class="space-y-1.5 text-xs sm:text-sm text-slate-700">
-                    <!-- JS 動態填入 -->
-                </ul>
+                <button onclick="closeInfoCard()" aria-label="關閉" class="shrink-0 w-8 h-8 rounded-full bg-black/20 hover:bg-black/35 flex items-center justify-center text-sm transition active:scale-95">✕</button>
             </div>
 
-            <!-- 底部操作按鈕 -->
-            <div class="flex gap-2 pt-1">
-                <button onclick="speakCurrentLocation()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition active:scale-95">
-                    <span>🗣️</span> 語音重播導覽
-                </button>
-                <button onclick="openChatWithTopic()" class="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition active:scale-95">
-                    <span>💬</span> 詢問服務台
-                </button>
+            <div class="p-3 space-y-3">
+                <p id="info-desc" class="text-xs sm:text-sm text-slate-600 leading-relaxed"></p>
+
+                <div class="bg-slate-50/90 rounded-2xl p-3 border border-slate-200/60">
+                    <div class="text-xs font-bold text-slate-500 mb-2 flex items-center justify-between">
+                        <span class="flex items-center gap-1"><span>⏱️</span> 該區當日活動時程與重點</span>
+                        <button onclick="openScheduleModal('venues')" class="text-[11px] text-blue-600 hover:underline font-bold">查看全校總表 →</button>
+                    </div>
+                    <ul id="info-highlights" class="space-y-1.5 text-xs sm:text-sm text-slate-700">
+                        <!-- JS 動態填入 -->
+                    </ul>
+                </div>
+
+                <!-- 底部操作按鈕 -->
+                <div class="flex gap-2">
+                    <button onclick="speakCurrentLocation()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition active:scale-95">
+                        <span>🗣️</span> 語音重播導覽
+                    </button>
+                    <button onclick="openChatWithTopic()" class="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition active:scale-95">
+                        <span>💬</span> 詢問服務台
+                    </button>
+                </div>
             </div>
-        </div>
     </div>
 
     <!-- 右下角「校慶大會服務台 (問答小幫手)」浮動按鈕與視窗 -->
@@ -570,6 +613,7 @@
         let athletes = []; // 小小運動員動畫陣列
         let tugGroups = []; // 風雨操場拔河賽動態陣列
         let currentSelectedLoc = null;
+        let isTTSOn = true; // 語音導覽開關狀態
 
         // 相機軌道控制變數
         let spherical = { radius: 62, theta: 0.22, phi: 0.90 };
@@ -2510,11 +2554,13 @@
                 });
 
                 landmarkPins.push({
+                    id: loc.id,
                     group: pinGroup,
                     star: themedMesh,
                     ring: glowRing,
                     baseY,
-                    phase: idx * 0.75
+                    phase: idx * 0.75,
+                    hover: false
                 });
             });
         }
@@ -2555,16 +2601,19 @@
                 const marker = document.createElement('div');
                 marker.className = 'marker-label animate-float';
                 marker.innerHTML = `
-                    <div class="flex items-center gap-1.5 px-3 py-1 rounded-full shadow-xl border-2 border-white text-white font-bold text-xs sm:text-sm whitespace-nowrap" style="background-color: ${loc.color};">
+                    <div class="marker-pill flex items-center gap-1.5 px-3 py-1 rounded-full shadow-xl border-2 border-white text-white font-bold text-xs sm:text-sm whitespace-nowrap" style="background-color: ${loc.color};">
                         <span class="text-sm drop-shadow">${loc.icon}</span>
                         <span>${loc.name.split('（')[0]}</span>
                     </div>
                     <div class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[8px] mx-auto" style="border-top-color: ${loc.color};"></div>
+                    <div class="marker-tip absolute top-full mt-1.5 px-2 py-0.5 rounded-md bg-slate-900/85 text-white text-[10px] font-bold whitespace-nowrap pointer-events-none">👆 點我看賽程</div>
                 `;
                 marker.addEventListener('click', (e) => {
                     e.stopPropagation();
                     selectLocation(loc.id);
                 });
+                marker.addEventListener('mouseenter', () => setPinHover(loc.id, true));
+                marker.addEventListener('mouseleave', () => setPinHover(loc.id, false));
                 labelsContainer.appendChild(marker);
                 labelElements[loc.id] = marker;
 
@@ -2591,20 +2640,26 @@
         }
 
         // 選擇地點：平滑移動鏡頭 + 顯示資訊卡 + 語音播報
-        function selectLocation(locationId) {
+        function selectLocation(locationId, options = {}) {
             const loc = CAMPUS_LOCATIONS.find(l => l.id === locationId);
             if (!loc) return;
             currentSelectedLoc = loc;
 
-            // 平滑飛向該建築視角
-            desiredLookAt.set(loc.position.x, loc.position.y * 0.4, loc.position.z);
-            const dx = loc.cameraOffset.x - desiredLookAt.x;
-            const dy = loc.cameraOffset.y - desiredLookAt.y;
-            const dz = loc.cameraOffset.z - desiredLookAt.z;
+            // 使用者手動選擇時，若正在自動導覽則先停止
+            if (!options.fromTour && tourState.active) stopTour();
+
+            // 平滑飛向該建築視角（緩動飛行）
+            const lookAtTarget = new THREE.Vector3(loc.position.x, loc.position.y * 0.4, loc.position.z);
+            const dx = loc.cameraOffset.x - lookAtTarget.x;
+            const dy = loc.cameraOffset.y - lookAtTarget.y;
+            const dz = loc.cameraOffset.z - lookAtTarget.z;
             const r = Math.sqrt(dx * dx + dy * dy + dz * dz);
-            desiredSpherical.radius = Math.max(18, Math.min(65, r));
-            desiredSpherical.phi = Math.acos(Math.max(-0.99, Math.min(0.99, dy / r)));
-            desiredSpherical.theta = Math.atan2(dx, dz);
+            const targetSpherical = {
+                radius: Math.max(18, Math.min(65, r)),
+                phi: Math.acos(Math.max(-0.99, Math.min(0.99, dy / r))),
+                theta: Math.atan2(dx, dz)
+            };
+            flyCameraTo(targetSpherical, lookAtTarget, 1250);
 
             // 更新資訊卡片內容
             const card = document.getElementById('info-card');
@@ -2647,8 +2702,8 @@
 
         // 重設為全景俯瞰視角
         function resetCamera() {
-            desiredLookAt.set(0, 2, 4);
-            desiredSpherical = { radius: 62, theta: 0.22, phi: 0.90 };
+            if (tourState.active) stopTour();
+            flyCameraTo({ radius: 62, theta: 0.22, phi: 0.90 }, new THREE.Vector3(0, 2, 4), 1400);
             closeInfoCard();
         }
 
@@ -2666,11 +2721,11 @@
             const text = document.getElementById('tts-text');
             if (isTTSOn) {
                 icon.textContent = '🔊';
-                text.textContent = '語音導覽：開';
+                text.textContent = '語音：開';
                 speakText('語音導覽已開啟');
             } else {
                 icon.textContent = '🔇';
-                text.textContent = '語音導覽：關';
+                text.textContent = '語音：關';
                 if ('speechSynthesis' in window) window.speechSynthesis.cancel();
             }
         }
@@ -2807,12 +2862,21 @@
         const mouse = new THREE.Vector2();
 
         function setupControls(domElement) {
-            // 滑鼠按下
+            // 滑鼠按下（同時中止鏡頭飛行與自動導覽，把控制權交給使用者）
             domElement.addEventListener('mousedown', (e) => {
+                cancelCameraFlight();
+                if (tourState.active) stopTour();
                 isDragging = true;
                 previousMousePosition = { x: e.clientX, y: e.clientY };
                 dragStartPos = { x: e.clientX, y: e.clientY };
             });
+
+            // 滑鼠滑過建築：游標變手指 + 地標光暈
+            domElement.addEventListener('mousemove', (e) => {
+                if (isDragging) return;
+                handlePointerHover(e.clientX, e.clientY);
+            });
+            domElement.addEventListener('mouseleave', clearPointerHover);
 
             // 滑鼠移動（旋轉視角）
             window.addEventListener('mousemove', (e) => {
@@ -2840,12 +2904,16 @@
             // 滾輪縮放
             domElement.addEventListener('wheel', (e) => {
                 e.preventDefault();
+                cancelCameraFlight();
+                if (tourState.active) stopTour();
                 desiredSpherical.radius += e.deltaY * 0.03;
                 desiredSpherical.radius = Math.max(18, Math.min(95, desiredSpherical.radius));
             }, { passive: false });
 
             // 觸控支援（單指旋轉、雙指縮放、點擊建築）
             domElement.addEventListener('touchstart', (e) => {
+                cancelCameraFlight();
+                if (tourState.active) stopTour();
                 if (e.touches.length === 1) {
                     isDragging = true;
                     previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
@@ -2913,6 +2981,348 @@
             }
         }
 
+        // ==========================================
+        // 7.5 相機緩動飛行、自動導覽與互動特效
+        // ==========================================
+        let cameraTween = null;
+
+        function easeInOutCubic(t) {
+            return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+        }
+
+        // 以緩動方式飛向指定球座標，而非瞬間跳轉
+        function flyCameraTo(targetSpherical, targetLookAtPos, duration = 1200) {
+            const dTheta = Math.atan2(
+                Math.sin(targetSpherical.theta - spherical.theta),
+                Math.cos(targetSpherical.theta - spherical.theta)
+            );
+            const toSpherical = {
+                radius: targetSpherical.radius,
+                theta: spherical.theta + dTheta,
+                phi: targetSpherical.phi
+            };
+            const toLookAt = new THREE.Vector3(targetLookAtPos.x, targetLookAtPos.y, targetLookAtPos.z);
+
+            cameraTween = {
+                t: 0,
+                duration: Math.max(150, duration),
+                fromSpherical: { ...spherical },
+                toSpherical,
+                fromLookAt: targetLookAt.clone(),
+                toLookAt
+            };
+
+            // 同步插值目標，飛行結束後由原本的平滑邏輯無縫接手
+            desiredSpherical.radius = toSpherical.radius;
+            desiredSpherical.theta = toSpherical.theta;
+            desiredSpherical.phi = toSpherical.phi;
+            desiredLookAt.copy(toLookAt);
+        }
+
+        function updateCameraTween(delta) {
+            if (!cameraTween) return false;
+            cameraTween.t = Math.min(1, cameraTween.t + (delta * 1000) / cameraTween.duration);
+            const k = easeInOutCubic(cameraTween.t);
+            spherical.radius = cameraTween.fromSpherical.radius + (cameraTween.toSpherical.radius - cameraTween.fromSpherical.radius) * k;
+            spherical.theta = cameraTween.fromSpherical.theta + (cameraTween.toSpherical.theta - cameraTween.fromSpherical.theta) * k;
+            spherical.phi = cameraTween.fromSpherical.phi + (cameraTween.toSpherical.phi - cameraTween.fromSpherical.phi) * k;
+            targetLookAt.lerpVectors(cameraTween.fromLookAt, cameraTween.toLookAt, k);
+            if (cameraTween.t >= 1) cameraTween = null;
+            return true;
+        }
+
+        // 使用者開始拖曳時，立刻把鏡頭控制權交還給使用者
+        function cancelCameraFlight() {
+            if (!cameraTween) return;
+            cameraTween = null;
+            desiredSpherical.radius = spherical.radius;
+            desiredSpherical.theta = spherical.theta;
+            desiredSpherical.phi = spherical.phi;
+            desiredLookAt.copy(targetLookAt);
+        }
+
+        // --- 自動導覽 ---
+        const TOUR_ORDER = ['south_gate', 'track', 'playground', 'teaching_building', 'library', 'office_building', 'south_building'];
+        const TOUR_STEP_MS = 5600;
+        let tourState = { active: false, index: 0, timer: null };
+
+        function toggleTour() {
+            if (tourState.active) {
+                stopTour();
+            } else {
+                startTour();
+            }
+        }
+
+        function startTour() {
+            if (tourState.active) clearTimeout(tourState.timer);
+            tourState.active = true;
+            tourState.index = 0;
+            updateTourButton();
+            runTourStep();
+        }
+
+        function runTourStep() {
+            if (!tourState.active) return;
+            const total = TOUR_ORDER.length;
+            const locId = TOUR_ORDER[tourState.index];
+            selectLocation(locId, { fromTour: true });
+            updateTourButton(`導覽中 ${tourState.index + 1}/${total}`);
+
+            tourState.timer = setTimeout(() => {
+                if (!tourState.active) return;
+                tourState.index += 1;
+                if (tourState.index >= total) {
+                    stopTour(true);
+                    return;
+                }
+                runTourStep();
+            }, TOUR_STEP_MS);
+        }
+
+        function stopTour(finished = false) {
+            if (!tourState.active) return;
+            tourState.active = false;
+            clearTimeout(tourState.timer);
+            tourState.timer = null;
+            updateTourButton();
+            if (finished) {
+                launchCelebration();
+                if (isTTSOn) speakText('導覽結束，歡迎蒞臨三村國小校慶運動會！');
+            }
+        }
+
+        function updateTourButton(progressText) {
+            const btn = document.getElementById('tour-toggle-btn');
+            const icon = document.getElementById('tour-icon');
+            const text = document.getElementById('tour-text');
+            if (!btn || !icon || !text) return;
+            if (tourState.active) {
+                icon.textContent = '⏹';
+                text.textContent = progressText || '停止導覽';
+                btn.classList.add('bg-emerald-50', 'text-emerald-700');
+            } else {
+                icon.textContent = '🎬';
+                text.textContent = '自動導覽';
+                btn.classList.remove('bg-emerald-50', 'text-emerald-700');
+            }
+        }
+
+        // --- Hover 互動：3D 建築滑過高亮 ---
+        let lastHoverCheck = 0;
+
+        function setPinHover(locationId, on) {
+            const pin = landmarkPins.find(p => p.id === locationId);
+            if (pin) pin.hover = on;
+        }
+
+        function handlePointerHover(clientX, clientY) {
+            const now = performance.now();
+            if (now - lastHoverCheck < 60) return;
+            lastHoverCheck = now;
+
+            mouse.x = (clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+
+            const hits = raycaster.intersectObjects(buildingMeshes, true);
+            let hoveredId = null;
+            if (hits.length > 0) {
+                let obj = hits[0].object;
+                while (obj && !(obj.userData && obj.userData.locationId)) obj = obj.parent;
+                if (obj) hoveredId = obj.userData.locationId;
+            }
+
+            document.body.style.cursor = hoveredId ? 'pointer' : '';
+            Object.keys(labelElements).forEach(id => {
+                const el = labelElements[id];
+                if (!el) return;
+                const on = id === hoveredId;
+                if (on === el.classList.contains('is-hover')) return;
+                el.classList.toggle('is-hover', on);
+                setPinHover(id, on);
+            });
+        }
+
+        function clearPointerHover() {
+            document.body.style.cursor = '';
+            Object.keys(labelElements).forEach(id => {
+                const el = labelElements[id];
+                if (!el) return;
+                el.classList.remove('is-hover');
+                setPinHover(id, false);
+            });
+        }
+
+        // --- 彩帶＋煙火慶祝特效（Canvas 2D 覆蓋層） ---
+        const fxCanvas = document.getElementById('fx-canvas');
+        const fxCtx = fxCanvas ? fxCanvas.getContext('2d') : null;
+        const FX_DPR = Math.min(window.devicePixelRatio || 1, 2);
+        const FX_COLORS = ['#ef4444', '#f97316', '#f59e0b', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#ec4899'];
+        let fxParticles = [];
+        let fxRafId = null;
+        let fxLastTime = 0;
+        let fxPending = 0;
+
+        function resizeFxCanvas() {
+            if (!fxCanvas) return;
+            fxCanvas.width = Math.round(window.innerWidth * FX_DPR);
+            fxCanvas.height = Math.round(window.innerHeight * FX_DPR);
+            fxCanvas.style.width = window.innerWidth + 'px';
+            fxCanvas.style.height = window.innerHeight + 'px';
+            if (fxCtx) fxCtx.setTransform(FX_DPR, 0, 0, FX_DPR, 0, 0);
+        }
+        window.addEventListener('resize', resizeFxCanvas);
+        resizeFxCanvas();
+
+        function spawnConfetti(burstCount, originX, originY) {
+            for (let i = 0; i < burstCount; i++) {
+                const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
+                const speed = 5 + Math.random() * 9;
+                fxParticles.push({
+                    type: 'ribbon',
+                    x: originX,
+                    y: originY,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    gravity: 0.16 + Math.random() * 0.08,
+                    drag: 0.985,
+                    w: 5 + Math.random() * 7,
+                    h: 10 + Math.random() * 12,
+                    rot: Math.random() * Math.PI * 2,
+                    vrot: (Math.random() - 0.5) * 0.45,
+                    sway: Math.random() * Math.PI * 2,
+                    color: FX_COLORS[(Math.random() * FX_COLORS.length) | 0],
+                    life: 0,
+                    ttl: 150 + Math.random() * 110
+                });
+            }
+        }
+
+        function spawnFirework(count, cx, cy) {
+            const colorA = FX_COLORS[(Math.random() * FX_COLORS.length) | 0];
+            const colorB = FX_COLORS[(Math.random() * FX_COLORS.length) | 0];
+            for (let i = 0; i < count; i++) {
+                const angle = (i / count) * Math.PI * 2 + Math.random() * 0.25;
+                const speed = 1.8 + Math.random() * 5.6;
+                fxParticles.push({
+                    type: 'spark',
+                    x: cx,
+                    y: cy,
+                    px: cx,
+                    py: cy,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    gravity: 0.05,
+                    drag: 0.962,
+                    size: 1.3 + Math.random() * 1.9,
+                    color: Math.random() < 0.5 ? colorA : colorB,
+                    life: 0,
+                    ttl: 55 + Math.random() * 45
+                });
+            }
+        }
+
+        function fxLoop(now) {
+            const dt = Math.min(Math.max((now - fxLastTime) / 16.6667, 0.3), 3);
+            fxLastTime = now;
+            fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+
+            for (let i = fxParticles.length - 1; i >= 0; i--) {
+                const p = fxParticles[i];
+                p.life += dt;
+                if (p.life >= p.ttl) {
+                    fxParticles.splice(i, 1);
+                    continue;
+                }
+
+                p.vx *= Math.pow(p.drag, dt);
+                p.vy = p.vy * Math.pow(p.drag, dt) + p.gravity * dt;
+
+                p.px = p.x;
+                p.py = p.y;
+
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+
+                const fadeStart = p.ttl * 0.65;
+                const alpha = p.life < fadeStart ? 1 : Math.max(0, 1 - (p.life - fadeStart) / (p.ttl - fadeStart));
+                fxCtx.globalAlpha = alpha;
+
+                if (p.type === 'ribbon') {
+                    p.rot += p.vrot * dt;
+                    p.sway += 0.14 * dt;
+                    const flutter = Math.max(0.25, Math.abs(Math.cos(p.sway)));
+                    fxCtx.save();
+                    fxCtx.translate(p.x, p.y);
+                    fxCtx.rotate(p.rot);
+                    fxCtx.fillStyle = p.color;
+                    fxCtx.fillRect(-p.w / 2, (-p.h * flutter) / 2, p.w, p.h * flutter);
+                    fxCtx.restore();
+                } else {
+                    fxCtx.strokeStyle = p.color;
+                    fxCtx.lineWidth = p.size;
+                    fxCtx.lineCap = 'round';
+                    fxCtx.beginPath();
+                    fxCtx.moveTo(p.px, p.py);
+                    fxCtx.lineTo(p.x, p.y);
+                    fxCtx.stroke();
+                }
+            }
+            fxCtx.globalAlpha = 1;
+
+            if (fxParticles.length === 0 && fxPending === 0) {
+                fxRafId = null;
+                fxCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+                fxCanvas.classList.add('hidden');
+                return;
+            }
+            fxRafId = requestAnimationFrame(fxLoop);
+        }
+
+        function startFxLoop() {
+            if (!fxCanvas || !fxCtx) return;
+            fxCanvas.classList.remove('hidden');
+            if (fxRafId === null) {
+                fxLastTime = performance.now();
+                fxRafId = requestAnimationFrame(fxLoop);
+            }
+        }
+
+        // 觸發彩帶＋煙火（可由按鈕或任何程式呼叫）
+        function launchCelebration() {
+            if (!fxCanvas || !fxCtx) return;
+            startFxLoop();
+
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+
+            spawnConfetti(130, w * 0.5, h * 0.45);
+            spawnConfetti(60, w * 0.16, h * 0.6);
+            spawnConfetti(60, w * 0.84, h * 0.6);
+
+            const bursts = [
+                { x: 0.5, y: 0.3, n: 70 },
+                { x: 0.24, y: 0.4, n: 55 },
+                { x: 0.76, y: 0.36, n: 55 },
+                { x: 0.5, y: 0.2, n: 50 }
+            ];
+            bursts.forEach((b, i) => {
+                fxPending += 1;
+                setTimeout(() => {
+                    fxPending -= 1;
+                    if (fxCanvas.classList.contains('hidden')) {
+                        startFxLoop();
+                    }
+                    spawnFirework(b.n, w * b.x, h * b.y);
+                }, 220 + i * 280);
+            });
+
+            if (fxParticles.length > 750) {
+                fxParticles.splice(0, fxParticles.length - 750);
+            }
+        }
+
         function updateCameraPosition() {
             const x = targetLookAt.x + spherical.radius * Math.sin(spherical.phi) * Math.sin(spherical.theta);
             const y = targetLookAt.y + spherical.radius * Math.cos(spherical.phi);
@@ -2937,6 +3347,7 @@
         // 8. 動畫主迴圈與 3D 標籤投影更新
         // ==========================================
         const clock = new THREE.Clock();
+        let lastFrameTime = performance.now();
 
         function updateLabelsProjection() {
             const w = window.innerWidth;
@@ -2970,13 +3381,18 @@
         function animate() {
             requestAnimationFrame(animate);
             const elapsed = clock.getElapsedTime();
-            const delta = Math.min(clock.getDelta(), 0.05);
+            // 注意：clock.getElapsedTime() 會消耗 delta，因此改用獨立時間戳計算每幀時間差
+            const nowMs = performance.now();
+            const delta = Math.min((nowMs - lastFrameTime) / 1000, 0.05);
+            lastFrameTime = nowMs;
 
-            // 平滑插值攝影機位置與視角
-            spherical.radius += (desiredSpherical.radius - spherical.radius) * 0.1;
-            spherical.theta += (desiredSpherical.theta - spherical.theta) * 0.1;
-            spherical.phi += (desiredSpherical.phi - spherical.phi) * 0.1;
-            targetLookAt.lerp(desiredLookAt, 0.1);
+            // 相機緩動飛行中？否則使用平滑插值
+            if (!updateCameraTween(delta)) {
+                spherical.radius += (desiredSpherical.radius - spherical.radius) * 0.1;
+                spherical.theta += (desiredSpherical.theta - spherical.theta) * 0.1;
+                spherical.phi += (desiredSpherical.phi - spherical.phi) * 0.1;
+                targetLookAt.lerp(desiredLookAt, 0.1);
+            }
             updateCameraPosition();
 
             // 雲朵緩慢飄動
@@ -2995,11 +3411,12 @@
                 tugOfWarGroup.position.z = -2 + Math.sin(elapsed * 2.6) * 0.55;
             }
 
-            // 3D 無敵星星地標提示上下浮動與自轉閃耀
+            // 3D 無敵星星地標提示上下浮動與自轉閃耀（滑鼠懸停時放大）
             landmarkPins.forEach(pin => {
                 pin.group.position.y = pin.baseY + Math.sin(elapsed * 2.8 + pin.phase) * 0.32;
                 pin.star.rotation.y = elapsed * 1.8 + pin.phase;
-                const pulse = 1 + Math.sin(elapsed * 3.8 + pin.phase) * 0.18;
+                const hoverBoost = pin.hover ? 1.45 : 1;
+                const pulse = (1 + Math.sin(elapsed * 3.8 + pin.phase) * 0.18) * hoverBoost;
                 pin.ring.scale.set(pulse, pulse, 1);
             });
 
