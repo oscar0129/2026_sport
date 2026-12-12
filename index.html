@@ -883,22 +883,6 @@
             ctx.arc(cx, southCourtY + courtH / 2, 20, 0, Math.PI * 2);
             ctx.stroke();
 
-            // 5. ★ 100公尺起點標線（位於司令台前方的南側跑道，即下方直線/彎道交界處） ★
-            // 5. ★ 100公尺起點標線（精準畫在司令台前方的南側紅色 PU 跑道上） ★
-            const start100X = cx - 40;
-            const southTrackInnerY = cy + straightHalf + innerR;
-            const southTrackOuterY = cy + straightHalf + outerR;
-            ctx.fillStyle = '#ffffff';
-            ctx.fillRect(start100X, southTrackInnerY, 10, southTrackOuterY - southTrackInnerY);
-
-            // 起跑線旁標示「100m起點」
-            ctx.save();
-            ctx.fillStyle = '#fef08a';
-            ctx.font = 'bold 22px "Noto Sans TC", sans-serif';
-            ctx.textAlign = 'center';
-            ctx.fillText('100m 起點', start100X, southTrackOuterY + 26);
-            ctx.restore();
-
             const trackTex = new THREE.CanvasTexture(canvas);
             trackTex.anisotropy = 8;
 
@@ -923,22 +907,6 @@
             );
             sandMesh.position.set(5.1, 0.17, -4.4);
             group.add(sandMesh);
-
-            // ★ 司令台前方跑道旁增設「100m起點」立體起跑指示牌 ★
-            const startSignTex = createBuildingSignTexture('🏁 100m 起點', '#dc2626', '#fef08a');
-            const startSign = new THREE.Mesh(
-                new THREE.BoxGeometry(2.6, 0.65, 0.15),
-                new THREE.MeshLambertMaterial({ map: startSignTex })
-            );
-            startSign.position.set(-1.1, 1.35, 11.4);
-            group.add(startSign);
-
-            const startPole = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.06, 0.06, 1.4, 8),
-                new THREE.MeshLambertMaterial({ color: 0xffffff })
-            );
-            startPole.position.set(-1.1, 0.7, 11.4);
-            group.add(startPole);
 
             scene.add(group);
             buildingMeshes.push(trackMesh);
@@ -1392,47 +1360,71 @@
             roof.castShadow = true;
             group.add(roof);
 
-            // ★ 1F 中央穿堂前方：凸出於建築北側(面向操場)的大會司令台！ ★
+            // ★ 1F 中央穿堂前方：挑高的大會司令台（加高台面 + 抬高頂棚，氣勢更雄偉） ★
+            const podiumZ = sz - depth / 2 - 2.3; // 司令台中心（略微前移，避免與立面窗帶重疊）
+            const podiumDeckH = 1.6;              // 台面高度（原 1.0，挑高後貴賓視野更佳）
+            const podiumTopY = podiumDeckH;
+            const podiumRoofY = 4.55;             // 頂棚高度（原 3.3，挑高後內部淨高約 2.7）
+
             const podiumPlatform = new THREE.Mesh(
-                new THREE.BoxGeometry(7.2, 1.0, 3.4),
+                new THREE.BoxGeometry(7.2, podiumDeckH, 3.4),
                 new THREE.MeshLambertMaterial({ color: 0xfef3c7 })
             );
-            podiumPlatform.position.set(0, 0.5, sz - depth / 2 - 1.5);
+            podiumPlatform.position.set(0, podiumDeckH / 2, podiumZ);
             podiumPlatform.castShadow = true;
             group.add(podiumPlatform);
 
-            // 司令台頂棚與講台欄杆
-            const podiumRoof = new THREE.Mesh(
-                new THREE.BoxGeometry(7.6, 0.35, 3.6),
+            // 台面正面的紅色飾帶（強化挑高台身的層次感）
+            const podiumBand = new THREE.Mesh(
+                new THREE.BoxGeometry(7.24, 0.22, 3.44),
                 new THREE.MeshLambertMaterial({ color: 0xdc2626 })
             );
-            podiumRoof.position.set(0, 3.3, sz - depth / 2 - 1.5);
+            podiumBand.position.set(0, podiumDeckH - 0.35, podiumZ);
+            group.add(podiumBand);
+
+            // 司令台前方階梯（兩階，方便貴賓上台）
+            const stepMat = new THREE.MeshLambertMaterial({ color: 0xfde68a });
+            [[1.1, 0.28], [0.55, 0.84]].forEach(([stepH, offset]) => {
+                const step = new THREE.Mesh(
+                    new THREE.BoxGeometry(3.2, stepH, 0.55),
+                    stepMat
+                );
+                step.position.set(0, stepH / 2, podiumZ - 1.7 - offset);
+                group.add(step);
+            });
+
+            // 司令台挑高頂棚
+            const podiumRoof = new THREE.Mesh(
+                new THREE.BoxGeometry(8.0, 0.4, 3.8),
+                new THREE.MeshLambertMaterial({ color: 0xdc2626 })
+            );
+            podiumRoof.position.set(0, podiumRoofY, podiumZ);
             podiumRoof.castShadow = true;
             group.add(podiumRoof);
 
-            // 司令台支撐柱
-            [[-3.3, -3.0], [3.3, -3.0]].forEach(([px, pzOff]) => {
+            // 司令台挑高支撐柱（從台面頂端直撐到頂棚底部）
+            const roofBottom = podiumRoofY - 0.2;
+            const postH = roofBottom - podiumTopY;
+            [[-3.45, -1.25], [3.45, -1.25], [-3.45, 1.25], [3.45, 1.25]].forEach(([px, pzOff]) => {
                 const col = new THREE.Mesh(
-                    new THREE.CylinderGeometry(0.18, 0.18, 2.3, 12),
+                    new THREE.CylinderGeometry(0.17, 0.17, postH, 12),
                     new THREE.MeshLambertMaterial({ color: 0xfbbf24 })
                 );
-                col.position.set(px, 2.15, sz - depth / 2 + pzOff);
+                col.position.set(px, podiumTopY + postH / 2, podiumZ + pzOff);
+                col.castShadow = true;
                 group.add(col);
             });
 
             // 司令台橫額招牌「司令台」
             const podSignTex = createBuildingSignTexture('司 令 台', '#b91c1c', '#fef08a');
             const podSign = new THREE.Mesh(
-                new THREE.BoxGeometry(4.2, 0.85, 0.25),
+                new THREE.BoxGeometry(4.2, 0.85, 0.15),
                 new THREE.MeshLambertMaterial({ map: podSignTex })
             );
-            podSign.position.set(0, 3.3, sz - depth / 2 - 3.35);
+            podSign.position.set(0, podiumRoofY, podiumZ - 1.975);
             group.add(podSign);
 
             // ★ 司令台上的貴賓人物：長髮美麗的女校長 + 帥氣的男家長會長 + 2位來賓 ★
-            const podiumTopY = 1.0;
-            const podiumZ = sz - depth / 2 - 1.5;
-
             function createVIP(opts) {
                 const { x, z, outfitColor, isFemaleLongHair, hasTie, scale = 1.0 } = opts;
                 const vip = new THREE.Group();
