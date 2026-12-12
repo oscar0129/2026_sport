@@ -1,0 +1,3052 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>115學年度三村國小校慶暨親子運動會 - 3D 互動校園導覽</title>
+    <!-- 引入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 引入 Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- 引入 Google Fonts: Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            height: 100dvh;
+            overflow: hidden;
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #87CEEB;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: none;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        /* 3D 浮動標籤樣式 */
+        .marker-label {
+            position: absolute;
+            transform: translate(-50%, -100%);
+            pointer-events: auto;
+            cursor: pointer;
+            transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+            z-index: 10;
+            max-width: 44vw;
+        }
+        .marker-label:hover {
+            transform: translate(-50%, -110%) scale(1.08);
+            z-index: 20;
+        }
+        /* 自訂捲軸 */
+        ::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(255, 255, 255, 0.4);
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(59, 130, 246, 0.5);
+            border-radius: 10px;
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+        /* 玻璃擬態卡片 */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.65);
+        }
+        @keyframes float {
+            0%, 100% { transform: translate(-50%, -100%); }
+            50% { transform: translate(-50%, -112%); }
+        }
+        .animate-float {
+            animation: float 2.5s ease-in-out infinite;
+        }
+        /* 針對平板與手機橫向的細部適應 */
+        @media (max-width: 1024px) {
+            .tablet-compact-text {
+                font-size: 0.78rem;
+            }
+        }
+    </style>
+</head>
+<body class="relative text-slate-800">
+
+    <!-- 3D 畫布容器 -->
+    <div id="canvas-container"></div>
+
+    <!-- 3D 建築物浮動標記容器 -->
+    <div id="labels-container" class="fixed inset-0 pointer-events-none overflow-hidden z-10"></div>
+
+    <!-- 頂部標題與導覽列 (自適應手機 / 平板 / 電腦) -->
+    <header class="fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-3.5 lg:p-4 flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-2 pointer-events-none">
+        <!-- 學校徽章與標題 -->
+        <div class="glass-panel rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 shadow-lg flex items-center justify-between sm:justify-start gap-2.5 sm:gap-3 pointer-events-auto border-l-4 border-red-500">
+            <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-gradient-to-br from-red-500 to-amber-500 flex items-center justify-center text-white text-lg sm:text-xl shadow-inner font-black">
+                    🏃
+                </div>
+                <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <h1 class="text-sm sm:text-base lg:text-lg font-black text-slate-800 tracking-wide truncate">115學年度 三村國小校慶暨親子運動會</h1>
+                        <span class="px-2 py-0.5 text-[10px] font-bold bg-red-100 text-red-600 rounded-full shrink-0">12/19(六) 08:00</span>
+                    </div>
+                    <p class="text-[11px] sm:text-xs text-slate-500 truncate">單指拖曳旋轉・雙指/滾輪縮放・點擊建築查看賽程</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 右上角快速視角切換 & 語音開關 (支援橫向捲動與平板自動換行) -->
+        <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pointer-events-auto pb-0.5 lg:pb-0">
+            <button onclick="openScheduleModal('ceremony')" class="shrink-0 bg-gradient-to-r from-red-500 to-orange-500 hover:from-red-600 hover:to-orange-600 text-white px-3 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-md flex items-center gap-1.5 transition active:scale-95">
+                <span>📅</span> 完整賽程總覽
+            </button>
+            <button onclick="resetCamera()" class="shrink-0 glass-panel hover:bg-white text-slate-700 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-md flex items-center gap-1.5 transition active:scale-95">
+                <span>🧭</span> 全景俯瞰
+            </button>
+            <button onclick="focusGate()" class="shrink-0 glass-panel hover:bg-red-50 text-red-600 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-md flex items-center gap-1.5 transition active:scale-95 border border-red-200">
+                <span>🎈</span> 大門口
+            </button>
+            <button id="tts-toggle-btn" onclick="toggleTTS()" class="shrink-0 glass-panel hover:bg-white text-blue-600 px-3 py-2 rounded-xl text-xs sm:text-sm font-bold shadow-md flex items-center gap-1.5 transition active:scale-95">
+                <span id="tts-icon">🔊</span> <span id="tts-text">語音：開</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- 左側快速地點清單 (平板橫向與桌面版常駐) -->
+    <aside class="hidden md:flex fixed left-3 lg:left-4 top-28 lg:top-24 z-20 flex-col gap-2 pointer-events-none w-52 lg:w-60">
+        <div class="glass-panel rounded-2xl p-2.5 shadow-lg pointer-events-auto">
+            <div class="text-xs font-bold text-slate-400 px-2 pb-1.5 border-b border-slate-200/70 flex justify-between items-center">
+                <span>📍 校園場地與賽程導覽</span>
+                <span class="text-[10px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded">7 區域</span>
+            </div>
+            <div id="location-list" class="mt-1.5 flex flex-col gap-1 max-h-[55vh] overflow-y-auto">
+                <!-- 由 JS 動態生成地點按鈕 -->
+            </div>
+        </div>
+    </aside>
+
+    <!-- 底部地點快捷列 (專為手機與直向平板設計) -->
+    <div class="md:hidden fixed bottom-16 left-0 right-0 z-20 px-2.5 pointer-events-none">
+        <div id="mobile-location-bar" class="flex gap-1.5 overflow-x-auto pb-1 pointer-events-auto no-scrollbar">
+            <!-- 由 JS 動態生成 -->
+        </div>
+    </div>
+
+    <!-- 建築物詳細資訊彈出視窗 (Modal / Drawer，自適應手機底部抽屜 / 平板與電腦右側浮動卡) -->
+    <div id="info-card" class="hidden fixed inset-x-2.5 bottom-2.5 md:inset-auto md:right-4 md:bottom-20 md:w-[23rem] lg:w-96 z-30 glass-panel rounded-3xl shadow-2xl border border-white/80 overflow-hidden transition-all duration-300 transform translate-y-4 opacity-0">
+            <div class="bg-slate-50/90 rounded-2xl p-3 border border-slate-200/60">
+                <div class="text-xs font-bold text-slate-500 mb-2 flex items-center justify-between">
+                    <span class="flex items-center gap-1"><span>⏱️</span> 該區當日活動時程與重點</span>
+                    <button onclick="openScheduleModal('venues')" class="text-[11px] text-blue-600 hover:underline font-bold">查看全校總表 →</button>
+                </div>
+                <ul id="info-highlights" class="space-y-1.5 text-xs sm:text-sm text-slate-700">
+                    <!-- JS 動態填入 -->
+                </ul>
+            </div>
+
+            <!-- 底部操作按鈕 -->
+            <div class="flex gap-2 pt-1">
+                <button onclick="speakCurrentLocation()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition active:scale-95">
+                    <span>🗣️</span> 語音重播導覽
+                </button>
+                <button onclick="openChatWithTopic()" class="flex-1 bg-amber-500 hover:bg-amber-600 text-white font-bold py-2.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-1.5 shadow-md transition active:scale-95">
+                    <span>💬</span> 詢問服務台
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 右下角「校慶大會服務台 (問答小幫手)」浮動按鈕與視窗 -->
+    <div class="fixed bottom-3 right-3 sm:bottom-4 sm:right-4 z-30">
+        <!-- 問答視窗 -->
+        <div id="chat-window" class="hidden mb-3 w-[calc(100vw-1.5rem)] sm:w-80 glass-panel rounded-3xl shadow-2xl border border-white overflow-hidden flex flex-col">
+            <div class="bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3 text-white flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <span class="text-lg">🏅</span>
+                    <div>
+                        <h3 class="font-bold text-sm">三村校慶服務台</h3>
+                        <p class="text-[10px] text-amber-100">大會廣播與校園指引問答</p>
+                    </div>
+                </div>
+                <button onclick="toggleChat()" class="w-7 h-7 rounded-full bg-black/15 hover:bg-black/25 flex items-center justify-center text-xs">✕</button>
+            </div>
+            
+            <div id="chat-messages" class="p-3 h-56 overflow-y-auto space-y-2.5 text-xs sm:text-sm bg-white/60">
+                <div class="bg-amber-50 border border-amber-200/80 text-slate-700 p-2.5 rounded-2xl rounded-tl-none">
+                    👋 大家好！歡迎來到<strong>115年12月19日(六) 08:00 三村國小校慶暨親子運動會</strong>！你可以點擊地圖上的<strong>跑道、中央球場、風雨球場、司令台、守衛室</strong>查看各時段賽程，或直接詢問我「大隊接力幾點？」、「7:40前怎麼停車？」、「二手校服在哪換？」喔！
+                </div>
+            </div>
+
+            <!-- 快速提問標籤 -->
+            <div class="px-3 py-1.5 bg-slate-50 border-t border-slate-100 flex gap-1.5 overflow-x-auto">
+                <button onclick="askQuickQuestion('跑道與大隊接力幾點開始？')" class="shrink-0 px-2.5 py-1 bg-white border border-slate-200 hover:border-amber-400 rounded-full text-[11px] text-slate-600 transition">🏃 跑道/大隊接力</button>
+                <button onclick="askQuickQuestion('家長趣味競賽是什麼項目？')" class="shrink-0 px-2.5 py-1 bg-white border border-slate-200 hover:border-amber-400 rounded-full text-[11px] text-slate-600 transition">🤝 家長趣味競賽</button>
+                <button onclick="askQuickQuestion('家長進校時間與停車規定？')" class="shrink-0 px-2.5 py-1 bg-white border border-slate-200 hover:border-amber-400 rounded-full text-[11px] text-slate-600 transition">🛵 進校/停車規定</button>
+                <button onclick="askQuickQuestion('二手校服與請假單在哪辦理？')" class="shrink-0 px-2.5 py-1 bg-white border border-slate-200 hover:border-amber-400 rounded-full text-[11px] text-slate-600 transition">👕 二手校服/警衛室</button>
+            </div>
+
+            <form onsubmit="handleChatSubmit(event)" class="p-2 bg-white border-t border-slate-200 flex gap-1.5">
+                <input id="chat-input" type="text" placeholder="輸入問題，例如：廁所在哪裡？" class="flex-1 bg-slate-100 rounded-xl px-3 py-2 text-xs focus:outline-none focus:ring-2 focus:ring-amber-400">
+                <button type="submit" class="bg-amber-500 hover:bg-amber-600 text-white font-bold px-3 py-2 rounded-xl text-xs transition">送出</button>
+            </form>
+        </div>
+
+        <!-- 觸發按鈕 -->
+        <button onclick="toggleChat()" class="ml-auto bg-gradient-to-r from-amber-500 to-red-500 hover:from-amber-600 hover:to-red-600 text-white font-bold px-4 py-3 rounded-full shadow-xl flex items-center gap-2 transition transform hover:scale-105 active:scale-95">
+            <span class="text-lg">📣</span>
+            <span class="text-xs sm:text-sm">校慶服務台問答</span>
+        </button>
+    </div>
+
+    <!-- 方位羅盤指示器 (左下角) -->
+    <div class="hidden sm:flex fixed bottom-4 left-4 z-20 glass-panel rounded-2xl px-3 py-2 shadow-md items-center gap-2 text-xs font-bold text-slate-600 pointer-events-none">
+        <span class="text-purple-600">N 北：圖書館/幼稚園</span>
+        <span class="text-slate-300">|</span>
+        <span class="text-red-500">S 南：南棟/校慶大門</span>
+    </div>
+
+    <!-- 📅 完整賽程與進校指南總覽 Modal -->
+    <div id="schedule-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div class="bg-white rounded-3xl shadow-2xl w-full max-w-4xl max-h-[88vh] flex flex-col overflow-hidden border border-white">
+            <!-- Modal Header -->
+            <div class="bg-gradient-to-r from-red-600 via-orange-500 to-amber-500 px-5 py-4 text-white flex justify-between items-center shrink-0">
+                <div>
+                    <div class="text-xs font-bold text-amber-100">臺南市永康區三村國民小學・校長 何麗玉 ＆ 家長會長 王啟倫 敬邀</div>
+                    <h2 class="text-lg sm:text-xl font-black tracking-wide">115學年度校慶暨親子運動會 流程指南 (12/19 星期六)</h2>
+                </div>
+                <button onclick="closeScheduleModal()" class="w-9 h-9 rounded-full bg-black/20 hover:bg-black/30 flex items-center justify-center text-white font-bold transition">✕</button>
+            </div>
+
+            <!-- 分頁切換列 -->
+            <div class="flex border-b border-slate-200 bg-slate-50 px-4 pt-2 gap-2 shrink-0 overflow-x-auto">
+                <button id="tab-btn-ceremony" onclick="switchScheduleTab('ceremony')" class="px-4 py-2.5 rounded-t-xl font-bold text-xs sm:text-sm bg-white text-red-600 border-t border-x border-slate-200 -mb-px transition">
+                    🎺 07:50-09:00 開幕典禮程序
+                </button>
+                <button id="tab-btn-venues" onclick="switchScheduleTab('venues')" class="px-4 py-2.5 rounded-t-xl font-bold text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition">
+                    🏟️ 08:00-16:00 三大場地賽程表
+                </button>
+                <button id="tab-btn-traffic" onclick="switchScheduleTab('traffic')" class="px-4 py-2.5 rounded-t-xl font-bold text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition">
+                    🛵 進校交通與警衛室須知
+                </button>
+            </div>
+
+            <!-- Modal 內容區 -->
+            <div class="p-4 sm:p-6 overflow-y-auto flex-1 text-xs sm:text-sm text-slate-700 space-y-4">
+                <!-- 分頁 1：典禮程序表 -->
+                <div id="tab-content-ceremony" class="space-y-3">
+                    <div class="bg-amber-50 border border-amber-200 rounded-2xl p-3 text-xs text-amber-900 flex flex-wrap justify-between gap-2">
+                        <span>📍 <strong>集合地點：</strong>中央球場（一、二年級前場排隊空出表演空間）</span>
+                        <span>⏰ <strong>進場就位：</strong>07:50 運動員進場、07:55 播音與戰鼓就位</span>
+                    </div>
+                    <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                                    <th class="py-2.5 px-3 w-14">程序</th>
+                                    <th class="py-2.5 px-3 w-28">時間</th>
+                                    <th class="py-2.5 px-3 w-28">參加/表演對象</th>
+                                    <th class="py-2.5 px-3">活動項目與內容</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr><td class="py-2 px-3 font-bold text-slate-400">1</td><td class="py-2 px-3 font-bold text-red-600">07:50~08:00</td><td class="py-2 px-3">全體師生</td><td class="py-2 px-3">運動員進場（全校開場隊形完畢、戰鼓就位）</td></tr>
+                                <tr class="bg-slate-50/60"><td class="py-2 px-3 font-bold text-slate-400">2</td><td class="py-2 px-3 font-bold text-red-600">08:00~08:05</td><td class="py-2 px-3">全體師生</td><td class="py-2 px-3">戰鼓隊開場、典禮開始（戰鼓退場、整隊為典禮隊形）</td></tr>
+                                <tr><td class="py-2 px-3 font-bold text-slate-400">3</td><td class="py-2 px-3 font-bold text-red-600">08:05~08:10</td><td class="py-2 px-3">全體師生</td><td class="py-2 px-3">主席就位、全體肅立、唱國歌、升大會會旗</td></tr>
+                                <tr class="bg-slate-50/60"><td class="py-2 px-3 font-bold text-slate-400">4</td><td class="py-2 px-3 font-bold text-red-600">08:10~08:12</td><td class="py-2 px-3">全體師生</td><td class="py-2 px-3">主席致詞（何麗玉 校長）</td></tr>
+                                <tr><td class="py-2 px-3 font-bold text-slate-400">5</td><td class="py-2 px-3 font-bold text-red-600">08:12~08:15</td><td class="py-2 px-3">全體師生</td><td class="py-2 px-3">介紹長官及來賓（區長、立委、議員、友校校長等）</td></tr>
+                                <tr class="bg-slate-50/60"><td class="py-2 px-3 font-bold text-slate-400">6</td><td class="py-2 px-3 font-bold text-red-600">08:15~08:17</td><td class="py-2 px-3">全體師生</td><td class="py-2 px-3">家長會長致詞（王啟倫 會長）</td></tr>
+                                <tr><td class="py-2 px-3 font-bold text-slate-400">7</td><td class="py-2 px-3 font-bold text-red-600">08:17~08:22</td><td class="py-2 px-3">全體師生</td><td class="py-2 px-3">來賓致詞</td></tr>
+                                <tr class="bg-slate-50/60"><td class="py-2 px-3 font-bold text-slate-400">8</td><td class="py-2 px-3 font-bold text-red-600">08:22~08:30</td><td class="py-2 px-3">全體師生</td><td class="py-2 px-3">頒獎（績優志工、深耕武術、社團指導、三村獎助學生、資深優良教師等）</td></tr>
+                                <tr><td class="py-2 px-3 font-bold text-slate-400">9</td><td class="py-2 px-3 font-bold text-red-600">08:30~08:32</td><td class="py-2 px-3">全體師生</td><td class="py-2 px-3">運動員宣誓</td></tr>
+                                <tr class="bg-slate-50/60"><td class="py-2 px-3 font-bold text-slate-400">10~11</td><td class="py-2 px-3 font-bold text-red-600">08:32~08:40</td><td class="py-2 px-3">全體師生</td><td class="py-2 px-3">禮成、運動員退場（表演團隊至風雨操場集合換場）</td></tr>
+                                <tr><td class="py-2 px-3 font-bold text-slate-400">12</td><td class="py-2 px-3 font-bold text-blue-600">08:40~08:45</td><td class="py-2 px-3 font-bold text-blue-700">鹽行國中武術隊</td><td class="py-2 px-3">鹽行國中武術隊表演</td></tr>
+                                <tr class="bg-slate-50/60"><td class="py-2 px-3 font-bold text-slate-400">13</td><td class="py-2 px-3 font-bold text-blue-600">08:45~08:50</td><td class="py-2 px-3 font-bold text-blue-700">三村武術隊</td><td class="py-2 px-3">三村武術隊表演</td></tr>
+                                <tr><td class="py-2 px-3 font-bold text-slate-400">14</td><td class="py-2 px-3 font-bold text-blue-600">08:50~08:55</td><td class="py-2 px-3 font-bold text-blue-700">二年級</td><td class="py-2 px-3">二年級熱舞表演</td></tr>
+                                <tr class="bg-slate-50/60"><td class="py-2 px-3 font-bold text-slate-400">15</td><td class="py-2 px-3 font-bold text-blue-600">08:55~09:00</td><td class="py-2 px-3 font-bold text-blue-700">幼兒園</td><td class="py-2 px-3">幼兒園兒童律動</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 分頁 2：三大場地競賽時程表 -->
+                <div id="tab-content-venues" class="hidden space-y-3">
+                    <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                                    <th class="py-2.5 px-3 w-28">時間</th>
+                                    <th class="py-2.5 px-3 text-blue-700">🏀 風雨球場（西棟1F）</th>
+                                    <th class="py-2.5 px-3 text-emerald-700">🏟️ 中央球場</th>
+                                    <th class="py-2.5 px-3 text-red-600">🏃 紅色 PU 跑道</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-slate-100">
+                                <tr>
+                                    <td class="py-2.5 px-3 font-bold">08:00-09:10</td>
+                                    <td class="py-2.5 px-3 text-slate-400">表演團隊集合換場區</td>
+                                    <td class="py-2.5 px-3 font-bold text-amber-700" colspan="2">開幕典禮 ＆ 社團／年級精彩表演</td>
+                                </tr>
+                                <tr class="bg-slate-50/60">
+                                    <td class="py-2.5 px-3 font-bold">09:15-09:25</td>
+                                    <td class="py-2.5 px-3">羽拍頂球接力（三年級趣味）</td>
+                                    <td class="py-2.5 px-3">跳繩接力（五年級）</td>
+                                    <td class="py-2.5 px-3 font-bold text-red-600">分組賽跑（幼稚班）</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-bold">09:25-09:40</td>
+                                    <td class="py-2.5 px-3">競速高爾夫（四年級趣味）</td>
+                                    <td class="py-2.5 px-3">掌上明珠（二年級趣味）</td>
+                                    <td class="py-2.5 px-3 font-bold text-red-600">分組賽跑（一年級）</td>
+                                </tr>
+                                <tr class="bg-slate-50/60">
+                                    <td class="py-2.5 px-3 font-bold">09:40-10:00</td>
+                                    <td class="py-2.5 px-3">夾糖果（幼班趣味競賽）</td>
+                                    <td class="py-2.5 px-3">投籃高手（六年級趣味）</td>
+                                    <td class="py-2.5 px-3 text-slate-500 italic">跑道淨空（準備決賽）</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-bold">10:00-10:20</td>
+                                    <td class="py-2.5 px-3">夾糖果（一年級趣味）</td>
+                                    <td class="py-2.5 px-3 font-bold text-amber-700">家長會趣味競賽（背傳接球）</td>
+                                    <td class="py-2.5 px-3 font-bold text-red-600">2×100公尺決賽（五、六年級）</td>
+                                </tr>
+                                <tr class="bg-slate-50/60">
+                                    <td class="py-2.5 px-3 font-bold">10:20-10:40</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
+                                    <td class="py-2.5 px-3 font-bold text-red-600">60 / 100公尺決賽（三、四、五年級）</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-bold">10:40-11:00</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
+                                    <td class="py-2.5 px-3 font-bold text-red-600">200公尺決賽（六年級）</td>
+                                </tr>
+                                <tr class="bg-slate-50/60">
+                                    <td class="py-2.5 px-3 font-bold">11:00-11:20</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
+                                    <td class="py-2.5 px-3 font-bold text-red-600">娃娃接力（二年級）</td>
+                                </tr>
+                                <tr class="bg-amber-50/70">
+                                    <td class="py-2.5 px-3 font-bold">11:20-12:50</td>
+                                    <td class="py-2.5 px-3 font-bold text-amber-800" colspan="3">🍱 環境整理 ＆ 午餐休息（低年級餐後放學）</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-bold">13:00-13:25</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
+                                    <td class="py-2.5 px-3 font-bold text-red-600">大隊接力計時決賽（三年級）</td>
+                                </tr>
+                                <tr class="bg-slate-50/60">
+                                    <td class="py-2.5 px-3 font-bold">13:25-13:50</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
+                                    <td class="py-2.5 px-3 font-bold text-red-600">大隊接力計時決賽（四年級）</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-bold">13:50-14:15</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
+                                    <td class="py-2.5 px-3 font-bold text-red-600">大隊接力計時決賽（五年級）</td>
+                                </tr>
+                                <tr class="bg-slate-50/60">
+                                    <td class="py-2.5 px-3 font-bold">14:15-14:40</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
+                                    <td class="py-2.5 px-3 font-bold text-red-600">大隊接力計時決賽（六年級）</td>
+                                </tr>
+                                <tr>
+                                    <td class="py-2.5 px-3 font-bold">14:40-15:00</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
+                                    <td class="py-2.5 px-3 font-bold text-purple-700">🤝 親師生聯誼賽</td>
+                                </tr>
+                                <tr class="bg-slate-50/60">
+                                    <td class="py-2.5 px-3 font-bold">15:10-15:50</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
+                                    <td class="py-2.5 px-3 font-bold text-amber-700" colspan="2">🏆 頒獎 ＆ 閉幕典禮（16:00 放學）</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- 分頁 3：進校交通與警衛室須知 -->
+                <div id="tab-content-traffic" class="hidden space-y-4">
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div class="bg-red-50 border border-red-200 rounded-2xl p-4 space-y-2">
+                            <div class="font-black text-red-700 text-sm flex items-center gap-1.5"><span>🚫</span> 07:40 以前（不開放汽車及一般機車入校）</div>
+                            <ul class="space-y-1.5 text-xs text-slate-700 leading-relaxed">
+                                <li>① <strong>廟前廣場停車：</strong>早到接送學生之家長，可依禹帝宮夜市機車停放規定，停放於「<strong>禹帝宮廟前廣場</strong>」再步行入校（停滿為止，入校後請勿干擾打掃及級務）。</li>
+                                <li>② <strong>協助班級臨時通行證：</strong>欲入校協助活動或搬運大型物資者，請先向導師申請<strong>臨時通行證</strong>，可入校停放機車（非汽車）。</li>
+                                <li>③ <strong>物資轉交警衛室：</strong>僅運送飲料物資或轉交學生物品者，可直接將物資放置<strong>警衛室</strong>並註明班級或學生姓名，由班級自行領取。</li>
+                            </ul>
+                        </div>
+                        <div class="bg-emerald-50 border border-emerald-200 rounded-2xl p-4 space-y-2">
+                            <div class="font-black text-emerald-700 text-sm flex items-center gap-1.5"><span>🛵</span> 08:00 以後 ＆ 警衛室重要服務</div>
+                            <ul class="space-y-1.5 text-xs text-slate-700 leading-relaxed">
+                                <li>✅ <strong>開放機車入校停放：</strong>08:00 整起，騎乘機車的家長可直接騎車進入校園，並依現場人員指引停放至指定區域。</li>
+                                <li>📝 <strong>離校請假規定：</strong>因故於校慶當天提前請假者，務必填寫<strong>請假單並由導師簽章</strong>，交至<strong>警衛室</strong>後方可離校。</li>
+                                <li>👕 <strong>二手校服交換活動：</strong>校慶當天於<strong>警衛室前</strong>備有<strong>二手校服</strong>供家長免費交換領取，歡迎踴躍換取！</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="bg-blue-50 border border-blue-200 rounded-2xl p-3.5 text-xs text-blue-900">
+                        📍 <strong>校園周邊道路動線：</strong>南邊大門口緊鄰「<strong>鹽行路</strong>」（設有綠白交替南北向斑馬線），東側圍牆外緊鄰「<strong>仁愛街</strong>」，請家長與來賓遵循現場交通引導人員指揮。
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. 校園地點資料設定 (無敵星星地標導覽)
+        // ==========================================
+        const CAMPUS_LOCATIONS = [
+            {
+                id: 'south_building',
+                name: '南棟大樓（司令台／保健室／廁所）',
+                direction: '操場南側 (S)',
+                badge: '07:50 開幕啟動・司令台與醫護',
+                color: '#f97316',
+                headerGradient: 'from-orange-500 to-amber-600',
+                icon: '🏛️',
+                position: { x: 0, y: 11.5, z: 18 },
+                cameraOffset: { x: 0, y: 18, z: 38 },
+                description: '【07:50 典禮啟動】面向操場的四層樓建築，1F 中央為挑高穿堂與大會「司令台」（何麗玉校長、王啟倫家長會長與貴賓蒞臨），面向司令台 1F 左邊設有「保健室」與「女廁」，最右邊設有「男廁」，保健室前方設有國旗升旗台。',
+                highlights: [
+                    '07:50-08:10｜運動員進場、戰鼓開場(08:00)、主席就位、唱國歌、升大會會旗(08:05)',
+                    '08:10-08:22｜何麗玉校長致詞、介紹長官來賓、王啟倫家長會長致詞、來賓致詞',
+                    '08:22-08:35｜頒獎（績優志工/深耕武術/社團/獎助學金/資深教師）、運動員宣誓、禮成',
+                    '1F 服務設施｜中央司令台、面向司令台 1F 左邊「保健室」與最左側「女廁」、最右側「男廁」，2F～4F 為教室'
+                ]
+            },
+            {
+                id: 'playground',
+                name: '中央球場',
+                direction: '校園中央',
+                badge: '08:00 開閉幕表演・趣味競賽',
+                color: '#10b981',
+                headerGradient: 'from-emerald-500 to-teal-600',
+                icon: '⚽',
+                position: { x: 0, y: 3.5, z: -2 },
+                cameraOffset: { x: 0, y: 28, z: 30 },
+                description: '【08:00 典禮與表演主場】操場中央劃分為北藍南橘兩塊長方形綜合球場！08:00 起舉辦開幕典禮與武術/熱舞/幼兒律動表演，09:15 起進行跳繩與趣味競賽，10:00 更有家長會「背傳接球」趣味競賽！',
+                highlights: [
+                    '08:00-09:10｜開幕典禮、戰鼓開場、鹽行國中/三村武術隊、二年級熱舞、幼兒園律動',
+                    '09:15-09:25｜跳繩接力（五年級）',
+                    '09:25-09:40｜掌上明珠（二年級趣味競賽）',
+                    '09:40-10:00｜投籃高手（六年級趣味競賽）',
+                    '10:00-10:20｜家長會趣味競賽（背傳接球）',
+                    '11:20-12:50｜環境整理 ＆ 午餐休息（低年級餐後放學）',
+                    '15:10-15:50｜頒獎 ＆ 閉幕典禮（16:00 全校放學）'
+                ]
+            },
+            {
+                id: 'teaching_building',
+                name: '西棟大樓（1F風雨球場／5F視聽中心）',
+                direction: '左邊 / 西側 (W)',
+                badge: '08:32 表演換場・09:15 趣味競賽',
+                color: '#3b82f6',
+                headerGradient: 'from-blue-500 to-indigo-600',
+                icon: '🏀',
+                position: { x: -24, y: 14, z: -2 },
+                cameraOffset: { x: -4, y: 20, z: 24 },
+                description: '【08:32 表演集合・09:15 趣味競賽】五層樓西棟建築！1F 綠色鋪面挑高「風雨球場」於典禮退場時作為表演團隊集合換場區，09:15 起接連舉辦幼班及一、三、四年級趣味競賽（現場亦熱烈進行兩組各 7 人學生拔河競賽）；2F～4F 為教室，5F 為視聽中心。',
+                highlights: [
+                    '08:32-08:40｜開幕典禮表演團隊於 1F 風雨球場集合準備換場',
+                    '09:15-09:25｜羽拍頂球接力（三年級趣味競賽）',
+                    '09:25-09:40｜競速高爾夫（四年級趣味競賽）',
+                    '09:40-10:00｜夾糖果（幼班趣味競賽）',
+                    '10:00-10:20｜夾糖果（一年級趣味競賽）',
+                    '2F～4F 為班級教室，頂樓 5F 為設備完善的視聽中心'
+                ]
+            },
+            {
+                id: 'track',
+                name: '紅色 PU 跑道（田徑賽道）',
+                direction: '操場外圍',
+                badge: '09:15 分組賽跑・13:00 大隊接力',
+                color: '#dc2626',
+                headerGradient: 'from-red-600 to-rose-600',
+                icon: '🏃',
+                position: { x: 11.2, y: 2.8, z: -2 },
+                cameraOffset: { x: 18, y: 22, z: 22 },
+                description: '【09:15 徑賽・13:00 大隊接力】外圍設有 5 條標準紅色 PU 跑道，100m 起點位於司令台前方！上午進行各年級分組賽跑與個人短跑決賽，下午則有萬眾矚目的三～六年級大隊接力計時決賽與親師生聯誼賽。',
+                highlights: [
+                    '09:15-09:25｜分組賽跑（幼稚班）',
+                    '09:25-09:40｜分組賽跑（一年級） ＆ 09:40-10:00 跑道淨空',
+                    '10:00-10:20｜2×100公尺決賽（五、六年級）',
+                    '10:20-10:40｜60 / 100公尺決賽（三、四、五年級）',
+                    '10:40-11:00｜200公尺決賽（六年級） ＆ 11:00-11:20 娃娃接力（二年級）',
+                    '13:00-14:40｜大隊接力計時決賽（13:00三年級 / 13:25四年級 / 13:50五年級 / 14:15六年級）',
+                    '14:40-15:00｜親師生聯誼賽'
+                ]
+            },
+            {
+                id: 'south_gate',
+                name: '大門口（校慶拱門與守衛室）',
+                direction: '最南端校門 (S)',
+                badge: '進校管制・物資轉交與二手校服',
+                color: '#f59e0b',
+                headerGradient: 'from-amber-500 to-red-500',
+                icon: '🎈',
+                position: { x: 0, y: 9.8, z: 33 },
+                cameraOffset: { x: 0, y: 12, z: 50 },
+                description: '【校門服務與交通指引】緊鄰鹽行路綠白斑馬線的迎賓大門口！大型充氣拱門高掛「三村國小校慶運動會」，兩側有熱情啦啦隊夾道歡迎，左側「守衛室」負責物資轉交、請假單查驗，守衛室旁更設有二手校服交換站！',
+                highlights: [
+                    '07:40 以前｜不開放汽車及一般機車入校（早到機車請停「禹帝宮廟前廣場」步行入校）',
+                    '物資轉交服務｜不入校協助者，可直接將飲料物資放警衛室並註明班級/學生姓名',
+                    '08:00 以後｜開放家長騎乘機車入校，依現場人員指引停放至指定區域',
+                    '離校與二手校服｜提前請假須交導師簽章請假單至警衛室；守衛室旁備有二手校服供交換'
+                ]
+            },
+            {
+                id: 'library',
+                name: '北棟（幼稚園／圖書館）',
+                direction: '北邊 / 後方 (N)',
+                badge: '2層樓・幼兒律動與美展閱讀',
+                color: '#8b5cf6',
+                headerGradient: 'from-purple-500 to-violet-600',
+                icon: '📚',
+                position: { x: 0, y: 9.5, z: -25 },
+                cameraOffset: { x: 0, y: 18, z: 4 },
+                description: '【幼兒活動與藝文閱讀】操場北側的二層樓建築！左側 1F 為「附設幼稚園」，右側為「三村圖書館」。幼班小朋友上午有精彩的兒童律動、分組賽跑與夾糖果趣味競賽！',
+                highlights: [
+                    '08:55-09:00｜幼兒園兒童律動（中央球場精彩演出）',
+                    '09:15-09:25｜幼稚班分組賽跑（紅色 PU 跑道）',
+                    '09:40-10:00｜幼班夾糖果趣味競賽（西棟 1F 風雨球場）',
+                    '右側圖書館：校慶期間開放師生藝文作品展示與親子閱讀休憩'
+                ]
+            },
+            {
+                id: 'office_building',
+                name: '東棟大樓（停車場／辦公室）',
+                direction: '右邊 / 東側 (E)',
+                badge: '5層樓・行政及教學大樓',
+                color: '#059669',
+                headerGradient: 'from-emerald-600 to-green-700',
+                icon: '🚗',
+                position: { x: 24, y: 14, z: -2 },
+                cameraOffset: { x: 4, y: 20, z: 24 },
+                description: '【行政及教學大樓】緊鄰仁愛街側的五層樓綜合大樓！一樓規劃為挑高「室內停車場」，二樓為「校長室及大辦公室（包含教務、學務、輔導、總務…等）」，3F 至 5F 為班級教室。',
+                highlights: [
+                    '1F 停車場：校慶當日不開放一般家長汽車入校，僅供公務與核准車輛依指引停放',
+                    '2F 辦公室：校長室及大辦公室（包含教務、學務、輔導、總務…等）及大會成績統計中心',
+                    '3F～5F：高年級與中年級班級教室及選手休息區'
+                ]
+            }
+        ];
+
+        // ==========================================
+        // 2. Three.js 3D 場景初始化
+        // ==========================================
+        let scene, camera, renderer;
+        let buildingMeshes = [];
+        let labelElements = {};
+        let clouds = [];
+        let balloons = [];
+        let landmarkPins = []; // 3D 無敵星星地標提示陣列
+        let athletes = []; // 小小運動員動畫陣列
+        let tugGroups = []; // 風雨操場拔河賽動態陣列
+        let currentSelectedLoc = null;
+
+        // 相機軌道控制變數
+        let spherical = { radius: 62, theta: 0.22, phi: 0.90 };
+        let targetLookAt = new THREE.Vector3(0, 2, 4);
+        let desiredSpherical = { ...spherical };
+        let desiredLookAt = targetLookAt.clone();
+        
+        let isDragging = false;
+        let previousMousePosition = { x: 0, y: 0 };
+        let dragStartPos = { x: 0, y: 0 };
+        let initialPinchDistance = null;
+
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x87CEEB);
+            scene.fog = new THREE.FogExp2(0x87CEEB, 0.0045);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 400);
+            updateCameraPosition();
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // 環境光與陽光
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.68);
+            scene.add(ambientLight);
+
+            const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.92);
+            dirLight.position.set(35, 55, 40);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 2048;
+            dirLight.shadow.mapSize.height = 2048;
+            dirLight.shadow.camera.near = 10;
+            dirLight.shadow.camera.far = 160;
+            const d = 55;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            scene.add(dirLight);
+
+            // 建立校園各區域建築與設施
+            buildGroundAndFence();
+            buildPlaygroundAndTrack();
+            buildWestTeachingBuilding();
+            buildEastOfficeBuilding();
+            buildNorthLibrary();
+            buildSouthBuilding();
+            buildSouthGateAndInflatableArch();
+            buildLittleAthletes();
+            buildDecorations();
+            buildLandmarkPins();
+
+            initUI();
+            setupControls(renderer.domElement);
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        // (A) 校園地基、草地與圍牆 (南北向拉長以容納南棟大樓與最南端校門，並加上校外鹽行路與仁愛街)
+        function buildGroundAndFence() {
+            const outerGrassGeo = new THREE.CylinderGeometry(115, 115, 1, 32);
+            const outerGrassMat = new THREE.MeshLambertMaterial({ color: 0x7ec850 });
+            const outerGrass = new THREE.Mesh(outerGrassGeo, outerGrassMat);
+            outerGrass.position.y = -0.6;
+            outerGrass.receiveShadow = true;
+            scene.add(outerGrass);
+
+            // 校園主地面 (寬68, 深74, 中心z=2)
+            const campusFloorGeo = new THREE.BoxGeometry(68, 0.4, 74);
+            const campusFloorMat = new THREE.MeshLambertMaterial({ color: 0xe8e2d5 });
+            const campusFloor = new THREE.Mesh(campusFloorGeo, campusFloorMat);
+            campusFloor.position.set(0, -0.15, 2);
+            campusFloor.receiveShadow = true;
+            scene.add(campusFloor);
+
+            // ★ 校外周邊道路：大門外「鹽行路」(南側東西向) & 右邊圍牆外「仁愛街」(東側南北向) ★
+            const roadMat = new THREE.MeshLambertMaterial({ color: 0x475569 });
+            const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+            const whiteLineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const greenCrosswalkMat = new THREE.MeshBasicMaterial({ color: 0x16a34a });
+
+            // 1. 大門外的道路：鹽行路 (位於南牆 z = 38.7 之外，中心 z = 44.5)
+            const yanxingRoad = new THREE.Mesh(new THREE.BoxGeometry(115, 0.22, 9.5), roadMat);
+            yanxingRoad.position.set(4, -0.12, 44.5);
+            yanxingRoad.receiveShadow = true;
+            scene.add(yanxingRoad);
+
+            // 鹽行路雙黃線與斑馬線
+            const yanxingCenterLine = new THREE.Mesh(new THREE.BoxGeometry(115, 0.24, 0.25), lineMat);
+            yanxingCenterLine.position.set(4, -0.11, 44.5);
+            scene.add(yanxingCenterLine);
+
+            // 大門前斑馬線：綠白交替，南北向行穿線（條紋沿南北向錯開排列）
+            let stripeIdx = 0;
+            for (let zz = 40.6; zz <= 48.4; zz += 1.1) {
+                const mat = stripeIdx % 2 === 0 ? greenCrosswalkMat : whiteLineMat;
+                const zebra = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.25, 0.72), mat);
+                zebra.position.set(0, -0.1, zz);
+                scene.add(zebra);
+                stripeIdx++;
+            }
+
+            // 鹽行路路牌
+            const yanxingSignTex = createBuildingSignTexture('鹽 行 路  Yanxing Rd.', '#1d4ed8', '#ffffff');
+            const yanxingSign = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.1, 0.2), new THREE.MeshLambertMaterial({ map: yanxingSignTex }));
+            yanxingSign.position.set(-14, 3.6, 39.6);
+            scene.add(yanxingSign);
+            const yanxingPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.8, 8), new THREE.MeshLambertMaterial({ color: 0xcbd5e1 }));
+            yanxingPole.position.set(-14, 1.9, 39.6);
+            scene.add(yanxingPole);
+
+            // 2. 右邊圍牆外的道路：仁愛街 (位於東牆 x = 33.7 之外，中心 x = 39.5)
+            const renaiRoad = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.22, 96), roadMat);
+            renaiRoad.position.set(39.5, -0.12, 1.5);
+            renaiRoad.receiveShadow = true;
+            scene.add(renaiRoad);
+
+            // 仁愛街中央雙黃線
+            const renaiCenterLine = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.24, 96), lineMat);
+            renaiCenterLine.position.set(39.5, -0.11, 1.5);
+            scene.add(renaiCenterLine);
+
+            // 仁愛街路牌
+            const renaiSignTex = createBuildingSignTexture('仁 愛 街  Ren\'ai St.', '#1d4ed8', '#ffffff');
+            const renaiSign = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.1, 5.6), new THREE.MeshLambertMaterial({ map: renaiSignTex }));
+            renaiSign.position.set(34.6, 3.6, 12);
+            scene.add(renaiSign);
+            const renaiPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.8, 8), new THREE.MeshLambertMaterial({ color: 0xcbd5e1 }));
+            renaiPole.position.set(34.6, 1.9, 12);
+            scene.add(renaiPole);
+
+            const wallMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+            const pillarMat = new THREE.MeshLambertMaterial({ color: 0xd97706 });
+
+            // 北牆 (z = -34.7)
+            const northWall = new THREE.Mesh(new THREE.BoxGeometry(68, 1.4, 0.6), wallMat);
+            northWall.position.set(0, 0.7, -34.7);
+            northWall.castShadow = true;
+            scene.add(northWall);
+
+            // 西牆 (x = -33.7)
+            const westWall = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, 74), wallMat);
+            westWall.position.set(-33.7, 0.7, 2);
+            westWall.castShadow = true;
+            scene.add(westWall);
+
+            // 東牆 (x = 33.7)
+            const eastWall = new THREE.Mesh(new THREE.BoxGeometry(0.6, 1.4, 74), wallMat);
+            eastWall.position.set(33.7, 0.7, 2);
+            eastWall.castShadow = true;
+            scene.add(eastWall);
+
+            // 南牆 (z = 38.7，中間留出寬 16 的大門入口)
+            const southWallLeft = new THREE.Mesh(new THREE.BoxGeometry(26, 1.4, 0.6), wallMat);
+            southWallLeft.position.set(-21, 0.7, 38.7);
+            southWallLeft.castShadow = true;
+            scene.add(southWallLeft);
+
+            const southWallRight = new THREE.Mesh(new THREE.BoxGeometry(26, 1.4, 0.6), wallMat);
+            southWallRight.position.set(21, 0.7, 38.7);
+            southWallRight.castShadow = true;
+            scene.add(southWallRight);
+
+            // 圍牆柱子裝飾
+            for (let x = -33; x <= 33; x += 8.25) {
+                if (Math.abs(x) > 8.5) {
+                    const pSouth = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.7, 0.9), pillarMat);
+                    pSouth.position.set(x, 0.85, 38.7);
+                    scene.add(pSouth);
+                }
+                const pNorth = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.7, 0.9), pillarMat);
+                pNorth.position.set(x, 0.85, -34.7);
+                scene.add(pNorth);
+            }
+        }
+
+        // (B) 中央大操場：外圍 5 個跑道 + 中央兩塊長方形球場 + 跳遠沙坑
+        function buildPlaygroundAndTrack() {
+            const group = new THREE.Group();
+            group.userData = { locationId: 'playground' };
+
+            const canvas = document.createElement('canvas');
+            canvas.width = 1024;
+            canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+
+            // 綠色外草坪底色
+            ctx.fillStyle = '#5bb85d';
+            ctx.fillRect(0, 0, 1024, 1024);
+
+            // 跑道幾何參數
+            const cx = 512, cy = 512;
+            const outerR = 370;
+            const innerR = 255;
+            const straightHalf = 115;
+
+            function drawTrackShape(radius, fillColor, strokeColor, lineWidth) {
+                ctx.beginPath();
+                ctx.arc(cx, cy - straightHalf, radius, Math.PI, 0, false);
+                ctx.arc(cx, cy + straightHalf, radius, 0, Math.PI, false);
+                ctx.closePath();
+                if (fillColor) {
+                    ctx.fillStyle = fillColor;
+                    ctx.fill();
+                }
+                if (strokeColor) {
+                    ctx.strokeStyle = strokeColor;
+                    ctx.lineWidth = lineWidth;
+                    ctx.stroke();
+                }
+            }
+
+            // 1. 畫紅色 PU 跑道外圈
+            drawTrackShape(outerR, '#e04f44', '#ffffff', 6);
+
+            // 2. 畫「5 個跑道」的分道線 (4條內白線分隔出5道)
+            const lanes = 5;
+            for (let i = 1; i < lanes; i++) {
+                const r = innerR + ((outerR - innerR) / lanes) * i;
+                drawTrackShape(r, null, 'rgba(255, 255, 255, 0.9)', 3.5);
+            }
+
+            // 3. 畫中央內圈綠色草坪
+            drawTrackShape(innerR, '#4caf50', '#ffffff', 6);
+
+            // 4. ★ 中央球場：藍色場地在北、橘色場地在南（兩塊東西向長方形場地上下排列） ★
+            const courtW = 300;
+            const courtH = 128;
+            const gap = 28;
+            const courtLeftX = cx - courtW / 2;
+
+            // 北側（上方）長方形綜合球場 (藍色壓克力鋪面 + 球場標線)
+            const northCourtY = cy - courtH - gap / 2;
+            ctx.fillStyle = '#2563eb';
+            ctx.fillRect(courtLeftX, northCourtY, courtW, courtH);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(courtLeftX, northCourtY, courtW, courtH);
+            // 中線與中圈
+            ctx.beginPath();
+            ctx.moveTo(cx, northCourtY);
+            ctx.lineTo(cx, northCourtY + courtH);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, northCourtY + courtH / 2, 20, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // 南側（下方）長方形綜合球場 (橘紅雙色壓克力鋪面 + 球場標線)
+            const southCourtY = cy + gap / 2;
+            ctx.fillStyle = '#d97706';
+            ctx.fillRect(courtLeftX, southCourtY, courtW, courtH);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 4;
+            ctx.strokeRect(courtLeftX, southCourtY, courtW, courtH);
+            // 中線與中圈
+            ctx.beginPath();
+            ctx.moveTo(cx, southCourtY);
+            ctx.lineTo(cx, southCourtY + courtH);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(cx, southCourtY + courtH / 2, 20, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // 5. ★ 100公尺起點標線（位於司令台前方的南側跑道，即下方直線/彎道交界處） ★
+            // 5. ★ 100公尺起點標線（精準畫在司令台前方的南側紅色 PU 跑道上） ★
+            const start100X = cx - 40;
+            const southTrackInnerY = cy + straightHalf + innerR;
+            const southTrackOuterY = cy + straightHalf + outerR;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(start100X, southTrackInnerY, 10, southTrackOuterY - southTrackInnerY);
+
+            // 起跑線旁標示「100m起點」
+            ctx.save();
+            ctx.fillStyle = '#fef08a';
+            ctx.font = 'bold 22px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('100m 起點', start100X, southTrackOuterY + 26);
+            ctx.restore();
+
+            const trackTex = new THREE.CanvasTexture(canvas);
+            trackTex.anisotropy = 8;
+
+            const trackGeo = new THREE.BoxGeometry(28, 0.15, 32);
+            const trackMat = new THREE.MeshLambertMaterial({ map: trackTex });
+            const trackMesh = new THREE.Mesh(trackGeo, trackMat);
+            trackMesh.position.set(0, 0.12, -2);
+            trackMesh.receiveShadow = true;
+            group.add(trackMesh);
+
+            // ★ 跳遠沙坑位於「藍色場地右邊」（北側藍色球場東側緊鄰草地處） ★
+            const sandBoxFrame = new THREE.Mesh(
+                new THREE.BoxGeometry(1.1, 0.22, 3.8),
+                new THREE.MeshLambertMaterial({ color: 0x92400e })
+            );
+            sandBoxFrame.position.set(5.1, 0.16, -4.4);
+            group.add(sandBoxFrame);
+
+            const sandMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(0.85, 0.25, 3.4),
+                new THREE.MeshLambertMaterial({ color: 0xfde68a })
+            );
+            sandMesh.position.set(5.1, 0.17, -4.4);
+            group.add(sandMesh);
+
+            // ★ 司令台前方跑道旁增設「100m起點」立體起跑指示牌 ★
+            const startSignTex = createBuildingSignTexture('🏁 100m 起點', '#dc2626', '#fef08a');
+            const startSign = new THREE.Mesh(
+                new THREE.BoxGeometry(2.6, 0.65, 0.15),
+                new THREE.MeshLambertMaterial({ map: startSignTex })
+            );
+            startSign.position.set(-1.1, 1.35, 11.4);
+            group.add(startSign);
+
+            const startPole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.06, 0.06, 1.4, 8),
+                new THREE.MeshLambertMaterial({ color: 0xffffff })
+            );
+            startPole.position.set(-1.1, 0.7, 11.4);
+            group.add(startPole);
+
+            scene.add(group);
+            buildingMeshes.push(trackMesh);
+        }
+
+        // (C) 西棟大樓 (共 5 層樓：1F挑高風雨球場 + 2F~4F班級教室 + 5F視聽中心)
+        function buildWestTeachingBuilding() {
+            const group = new THREE.Group();
+            group.userData = { locationId: 'teaching_building' };
+
+            const bx = -24;
+            const bz = -2;
+            const bWidth = 8.2;
+            const bDepth = 28;
+
+            // ★ 1F：挑高風雨球場 (半開放式鋼骨挑高空間，高 4.2 單位) ★
+            const courtFloor = new THREE.Mesh(
+                new THREE.BoxGeometry(bWidth, 0.2, bDepth),
+                new THREE.MeshLambertMaterial({ color: 0x16a34a }) // 綠色球場地坪
+            );
+            courtFloor.position.set(bx, 0.15, bz);
+            courtFloor.receiveShadow = true;
+            group.add(courtFloor);
+
+            // 球場白色邊線與籃球架裝飾
+            const courtLine = new THREE.Mesh(
+                new THREE.BoxGeometry(bWidth - 1.4, 0.22, bDepth - 3),
+                new THREE.MeshBasicMaterial({ color: 0xffffff, wireframe: true })
+            );
+            courtLine.position.set(bx, 0.16, bz);
+            group.add(courtLine);
+
+            // 風雨球場四周挑高支撐柱 (讓1樓通透看得到裡面的球場！)
+            const colMat = new THREE.MeshLambertMaterial({ color: 0xe2e8f0 });
+            const colGeo = new THREE.BoxGeometry(0.65, 4.2, 0.65);
+            for (let z = bz - 13; z <= bz + 13; z += 6.5) {
+                const colEast = new THREE.Mesh(colGeo, colMat);
+                colEast.position.set(bx + bWidth / 2 - 0.4, 2.1, z);
+                colEast.castShadow = true;
+                group.add(colEast);
+
+                const colWest = new THREE.Mesh(colGeo, colMat);
+                colWest.position.set(bx - bWidth / 2 + 0.4, 2.1, z);
+                colWest.castShadow = true;
+                group.add(colWest);
+            }
+            // 西側矮牆圍欄
+            const westHalfWall = new THREE.Mesh(
+                new THREE.BoxGeometry(0.4, 1.2, bDepth),
+                new THREE.MeshLambertMaterial({ color: 0xfef3c7 })
+            );
+            westHalfWall.position.set(bx - bWidth / 2 + 0.2, 0.6, bz);
+            group.add(westHalfWall);
+
+            // 簡易籃球架 (置於風雨球場南北兩端)
+            [-10, 10].forEach(offsetZ => {
+                const hoopBoard = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.4, 0.9, 0.15),
+                    new THREE.MeshLambertMaterial({ color: 0xffffff })
+                );
+                hoopBoard.position.set(bx, 2.8, bz + offsetZ);
+                group.add(hoopBoard);
+            });
+
+            // ★ 2F ~ 4F：班級教室 (3層樓高度，y = 4.2 到 11.4) ★
+            const midBody = new THREE.Mesh(
+                new THREE.BoxGeometry(bWidth, 7.2, bDepth),
+                new THREE.MeshLambertMaterial({ color: 0xfffbeb })
+            );
+            midBody.position.set(bx, 4.2 + 3.6, bz);
+            midBody.castShadow = true;
+            midBody.receiveShadow = true;
+            group.add(midBody);
+
+            // 2F~4F 教室窗戶與走廊遮陽板
+            const windowMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
+            const frameMat = new THREE.MeshLambertMaterial({ color: 0x93c5fd });
+            for (let f = 0; f < 3; f++) {
+                const fy = 4.2 + 1.2 + f * 2.4;
+                const ledge = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, bDepth + 0.2), frameMat);
+                ledge.position.set(bx + bWidth / 2 + 0.2, fy - 0.85, bz);
+                group.add(ledge);
+
+                for (let z = bz - 11; z <= bz + 11; z += 4.4) {
+                    const win = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.25, 2.8), windowMat);
+                    win.position.set(bx + bWidth / 2 + 0.05, fy, z);
+                    group.add(win);
+                }
+            }
+
+            // ★ 5F：視聽中心 (頂層特色造型，深藍灰玻璃與挑高視聽廳，y = 11.4 到 14.2) ★
+            const floor5Body = new THREE.Mesh(
+                new THREE.BoxGeometry(bWidth + 0.3, 2.8, bDepth + 0.3),
+                new THREE.MeshLambertMaterial({ color: 0x1e3a8a })
+            );
+            floor5Body.position.set(bx, 11.4 + 1.4, bz);
+            floor5Body.castShadow = true;
+            group.add(floor5Body);
+
+            // 5F 視聽中心全景落地窗
+            const avGlass = new THREE.Mesh(
+                new THREE.BoxGeometry(0.25, 1.5, bDepth - 3),
+                new THREE.MeshLambertMaterial({ color: 0x7dd3fc })
+            );
+            avGlass.position.set(bx + bWidth / 2 + 0.2, 12.8, bz);
+            group.add(avGlass);
+
+            // 屋頂女兒牆
+            const roofTop = new THREE.Mesh(
+                new THREE.BoxGeometry(bWidth + 0.6, 0.5, bDepth + 0.6),
+                new THREE.MeshLambertMaterial({ color: 0x3b82f6 })
+            );
+            roofTop.position.set(bx, 14.45, bz);
+            group.add(roofTop);
+
+            // 樓層功能標示招牌
+            const signTex = createBuildingSignTexture('西棟 1F風雨球場・5F視聽中心', '#1d4ed8', '#ffffff');
+            const roofSign = new THREE.Mesh(
+                new THREE.BoxGeometry(0.4, 1.3, 11),
+                new THREE.MeshLambertMaterial({ map: signTex })
+            );
+            roofSign.position.set(bx + bWidth / 2 + 0.2, 15.3, bz);
+            group.add(roofSign);
+
+            // 隱形點擊感應盒 (涵蓋整個 5 層樓)
+            const hitBox = new THREE.Mesh(
+                new THREE.BoxGeometry(bWidth + 1, 15.5, bDepth + 1),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitBox.position.set(bx, 7.75, bz);
+            hitBox.userData = { locationId: 'teaching_building' };
+            group.add(hitBox);
+
+            scene.add(group);
+            buildingMeshes.push(hitBox);
+        }
+
+        // (D) 東棟大樓 (共 5 層樓：1F停車場 + 2F校長室及辦公室 + 3F~5F班級教室)
+        function buildEastOfficeBuilding() {
+            const group = new THREE.Group();
+            group.userData = { locationId: 'office_building' };
+
+            const bx = 24;
+            const bz = -2;
+            const bWidth = 8.0;
+            const bDepth = 25;
+
+            // ★ 1F：室內停車場 (挑高 3.2 單位，柏油地面 + 停車格白線 + 停放車輛) ★
+            const parkingFloor = new THREE.Mesh(
+                new THREE.BoxGeometry(bWidth, 0.2, bDepth),
+                new THREE.MeshLambertMaterial({ color: 0x334155 }) // 深灰柏油地面
+            );
+            parkingFloor.position.set(bx, 0.15, bz);
+            parkingFloor.receiveShadow = true;
+            group.add(parkingFloor);
+
+            // 停車場支柱
+            const pColMat = new THREE.MeshLambertMaterial({ color: 0xcbd5e1 });
+            for (let z = bz - 11.5; z <= bz + 11.5; z += 5.75) {
+                const colW = new THREE.Mesh(new THREE.BoxGeometry(0.6, 3.2, 0.6), pColMat);
+                colW.position.set(bx - bWidth / 2 + 0.35, 1.6, z);
+                colW.castShadow = true;
+                group.add(colW);
+
+                const colE = new THREE.Mesh(new THREE.BoxGeometry(0.6, 3.2, 0.6), pColMat);
+                colE.position.set(bx + bWidth / 2 - 0.35, 1.6, z);
+                group.add(colE);
+            }
+
+            // 停車場裡停放幾台可愛 3D 小汽車
+            const carColors = [0xef4444, 0xfacc15, 0x38bdf8, 0xffffff];
+            [-8.5, -2.8, 2.8, 8.5].forEach((offsetZ, idx) => {
+                const car = new THREE.Group();
+                const body = new THREE.Mesh(
+                    new THREE.BoxGeometry(3.2, 0.85, 1.7),
+                    new THREE.MeshLambertMaterial({ color: carColors[idx % carColors.length] })
+                );
+                body.position.y = 0.6;
+                car.add(body);
+
+                const cabin = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.8, 0.65, 1.45),
+                    new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+                );
+                cabin.position.set(0.2, 1.25, 0);
+                car.add(cabin);
+
+                car.position.set(bx, 0.1, bz + offsetZ);
+                group.add(car);
+            });
+
+            // ★ 2F：校長室及行政辦公室 (翠綠尊榮外觀，y = 3.2 到 5.8) ★
+            const floor2Office = new THREE.Mesh(
+                new THREE.BoxGeometry(bWidth + 0.2, 2.6, bDepth + 0.2),
+                new THREE.MeshLambertMaterial({ color: 0xd1fae5 })
+            );
+            floor2Office.position.set(bx, 3.2 + 1.3, bz);
+            floor2Office.castShadow = true;
+            group.add(floor2Office);
+
+            // 2F 辦公室大片玻璃窗
+            for (let z = bz - 9; z <= bz + 9; z += 4.5) {
+                const win = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.2, 1.4, 3.0),
+                    new THREE.MeshLambertMaterial({ color: 0x10b981 })
+                );
+                win.position.set(bx - bWidth / 2 - 0.12, 4.5, z);
+                group.add(win);
+            }
+
+            // ★ 3F ~ 5F：班級教室 (3層樓高度，y = 5.8 到 13.0) ★
+            const upperClassrooms = new THREE.Mesh(
+                new THREE.BoxGeometry(bWidth, 7.2, bDepth),
+                new THREE.MeshLambertMaterial({ color: 0xf8fafc })
+            );
+            upperClassrooms.position.set(bx, 5.8 + 3.6, bz);
+            upperClassrooms.castShadow = true;
+            group.add(upperClassrooms);
+
+            // 3F~5F 教室窗戶與遮陽板
+            const cWinMat = new THREE.MeshLambertMaterial({ color: 0x6ee7b7 });
+            const cLedgeMat = new THREE.MeshLambertMaterial({ color: 0x34d399 });
+            for (let f = 0; f < 3; f++) {
+                const fy = 5.8 + 1.2 + f * 2.4;
+                const ledge = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, bDepth + 0.2), cLedgeMat);
+                ledge.position.set(bx - bWidth / 2 - 0.2, fy - 0.85, bz);
+                group.add(ledge);
+
+                for (let z = bz - 9; z <= bz + 9; z += 4.5) {
+                    const win = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.25, 2.8), cWinMat);
+                    win.position.set(bx - bWidth / 2 - 0.05, fy, z);
+                    group.add(win);
+                }
+            }
+
+            // 翠綠色屋簷
+            const roof = new THREE.Mesh(
+                new THREE.BoxGeometry(bWidth + 0.8, 0.6, bDepth + 0.8),
+                new THREE.MeshLambertMaterial({ color: 0x059669 })
+            );
+            roof.position.set(bx, 13.3, bz);
+            group.add(roof);
+
+            // 樓頂招牌
+            const signTex = createBuildingSignTexture('東棟 1F停車場・2F辦公室', '#047857', '#ffffff');
+            const roofSign = new THREE.Mesh(
+                new THREE.BoxGeometry(0.4, 1.3, 11.5),
+                new THREE.MeshLambertMaterial({ map: signTex })
+            );
+            roofSign.position.set(bx - bWidth / 2 - 0.2, 14.2, bz);
+            group.add(roofSign);
+
+            const hitBox = new THREE.Mesh(
+                new THREE.BoxGeometry(bWidth + 1, 14.5, bDepth + 1),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitBox.position.set(bx, 7.25, bz);
+            hitBox.userData = { locationId: 'office_building' };
+            group.add(hitBox);
+
+            scene.add(group);
+            buildingMeshes.push(hitBox);
+        }
+
+        // (E) 北棟建築 (維持原有風格為 2 層樓：右側為圖書館，左側 1F 為幼稚園)
+        function buildNorthLibrary() {
+            const group = new THREE.Group();
+            group.userData = { locationId: 'library' };
+
+            const nz = -25;
+            const totalW = 24;
+            const depth = 8.5;
+
+            // 兩層樓主建築體 (高度 6.4)
+            const body = new THREE.Mesh(
+                new THREE.BoxGeometry(totalW, 6.4, depth),
+                new THREE.MeshLambertMaterial({ color: 0xfaf5ff })
+            );
+            body.position.set(0, 3.2, nz);
+            body.castShadow = true;
+            body.receiveShadow = true;
+            group.add(body);
+
+            // 維持原有的紫羅蘭色雙坡斜屋頂
+            const roofGeo = new THREE.ConeGeometry(14.5, 3.0, 4);
+            const roofMat = new THREE.MeshLambertMaterial({ color: 0x7c3aed });
+            const roof = new THREE.Mesh(roofGeo, roofMat);
+            roof.rotation.y = Math.PI / 4;
+            roof.scale.set(1.35, 1, 0.65);
+            roof.position.set(0, 7.8, nz);
+            roof.castShadow = true;
+            group.add(roof);
+
+            // ★ 左側 1F：幼稚園 (繽紛彩色外牆 + 彩虹門框 + 專屬小溜滑梯) ★
+            const kinderWall = new THREE.Mesh(
+                new THREE.BoxGeometry(10.5, 3.1, 0.3),
+                new THREE.MeshLambertMaterial({ color: 0xfef08a }) // 暖黃童趣牆面
+            );
+            kinderWall.position.set(-6.2, 1.6, nz + depth / 2 + 0.1);
+            group.add(kinderWall);
+
+            // 幼稚園圓形可愛窗戶
+            [-9, -6.2, -3.4].forEach((wx, i) => {
+                const colors = [0xef4444, 0x3b82f6, 0x10b981];
+                const roundWin = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.75, 0.75, 0.25, 20),
+                    new THREE.MeshLambertMaterial({ color: colors[i] })
+                );
+                roundWin.rotation.x = Math.PI / 2;
+                roundWin.position.set(wx, 1.7, nz + depth / 2 + 0.22);
+                group.add(roundWin);
+            });
+
+            // 幼稚園門前小溜滑梯造景
+            const slide = new THREE.Mesh(
+                new THREE.BoxGeometry(1.2, 0.25, 2.6),
+                new THREE.MeshLambertMaterial({ color: 0x3b82f6 })
+            );
+            slide.rotation.x = 0.45;
+            slide.position.set(-9.5, 0.9, nz + depth / 2 + 1.4);
+            group.add(slide);
+
+            const slideLadder = new THREE.Mesh(
+                new THREE.BoxGeometry(1.2, 1.6, 0.8),
+                new THREE.MeshLambertMaterial({ color: 0xef4444 })
+            );
+            slideLadder.position.set(-9.5, 0.8, nz + depth / 2 + 0.4);
+            group.add(slideLadder);
+
+            // ★ 右側 1F~2F：圖書館 (挑高落地玻璃窗 + 立體書本造景) ★
+            const libGlass = new THREE.Mesh(
+                new THREE.BoxGeometry(10.5, 4.6, 0.25),
+                new THREE.MeshLambertMaterial({ color: 0xc4b5fd })
+            );
+            libGlass.position.set(6.0, 2.7, nz + depth / 2 + 0.08);
+            group.add(libGlass);
+
+            // 圖書館門前立體書本造景
+            const bookCover = new THREE.Mesh(
+                new THREE.BoxGeometry(2.4, 1.5, 0.4),
+                new THREE.MeshLambertMaterial({ color: 0x7c3aed })
+            );
+            bookCover.rotation.x = -0.35;
+            bookCover.position.set(6.5, 0.9, nz + depth / 2 + 1.4);
+            group.add(bookCover);
+
+            const bookPages = new THREE.Mesh(
+                new THREE.BoxGeometry(2.1, 1.3, 0.45),
+                new THREE.MeshLambertMaterial({ color: 0xffffff })
+            );
+            bookPages.rotation.x = -0.35;
+            bookPages.position.set(6.5, 0.92, nz + depth / 2 + 1.42);
+            group.add(bookPages);
+
+            // 北棟招牌
+            const northSignTex = createBuildingSignTexture('北棟 左1F幼稚園・右圖書館', '#6d28d9', '#ffffff');
+            const northSign = new THREE.Mesh(
+                new THREE.BoxGeometry(11.5, 1.2, 0.35),
+                new THREE.MeshLambertMaterial({ map: northSignTex })
+            );
+            northSign.position.set(0, 6.2, nz + depth / 2 + 0.2);
+            group.add(northSign);
+
+            // 可點擊感應盒
+            const hitBox = new THREE.Mesh(
+                new THREE.BoxGeometry(totalW + 1, 9.5, depth + 2.5),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitBox.position.set(0, 4.75, nz);
+            hitBox.userData = { locationId: 'library' };
+            group.add(hitBox);
+
+            scene.add(group);
+            buildingMeshes.push(hitBox);
+        }
+
+        // (F) ★ 新增：南棟大樓 (共 4 層樓：1F中央通透穿堂與司令台、1F右教室與保健室、1F左教室、2F~4F教室) ★
+        function buildSouthBuilding() {
+            const group = new THREE.Group();
+            group.userData = { locationId: 'south_building' };
+
+            const sz = 20.5;
+            const totalW = 30;
+            const depth = 7.5;
+            const floor1H = 3.2; // 1F 挑高穿堂與教室高度
+            const floorH = 2.4;  // 2F~4F 每層樓高度
+            const totalH = floor1H + floorH * 3; // 4層樓總高度 = 10.4
+            const breezewayW = 7.6; // 1F 中央通透穿堂寬度
+            const sideWingW = (totalW - breezewayW) / 2; // 左右兩側翼樓寬度 = 11.2
+            const wallMat = new THREE.MeshLambertMaterial({ color: 0xffedd5 }); // 溫暖杏橘色外牆
+
+            // ★ 1F 左翼與右翼主體 (中央留出寬 7.6 的挑高通透穿堂，可直接從大門望見中央球場！) ★
+            const leftWing1F = new THREE.Mesh(new THREE.BoxGeometry(sideWingW, floor1H, depth), wallMat);
+            leftWing1F.position.set(-(breezewayW / 2 + sideWingW / 2), floor1H / 2, sz);
+            leftWing1F.castShadow = true;
+            leftWing1F.receiveShadow = true;
+            group.add(leftWing1F);
+
+            const rightWing1F = new THREE.Mesh(new THREE.BoxGeometry(sideWingW, floor1H, depth), wallMat);
+            rightWing1F.position.set(breezewayW / 2 + sideWingW / 2, floor1H / 2, sz);
+            rightWing1F.castShadow = true;
+            rightWing1F.receiveShadow = true;
+            group.add(rightWing1F);
+
+            // 1F 中央通透穿堂紅地毯步道
+            const carpet = new THREE.Mesh(
+                new THREE.BoxGeometry(breezewayW - 1.2, 0.08, depth + 2),
+                new THREE.MeshLambertMaterial({ color: 0xdc2626 })
+            );
+            carpet.position.set(0, 0.06, sz);
+            group.add(carpet);
+
+            // ★ 2F ~ 4F 上層主建築體 (橫跨中央穿堂上方) ★
+            const upperBody = new THREE.Mesh(
+                new THREE.BoxGeometry(totalW, floorH * 3, depth),
+                wallMat
+            );
+            upperBody.position.set(0, floor1H + (floorH * 3) / 2, sz);
+            upperBody.castShadow = true;
+            upperBody.receiveShadow = true;
+            group.add(upperBody);
+
+            // 紅磚橘色屋頂裝飾
+            const roof = new THREE.Mesh(
+                new THREE.BoxGeometry(totalW + 0.8, 0.6, depth + 0.8),
+                new THREE.MeshLambertMaterial({ color: 0xea580c })
+            );
+            roof.position.set(0, totalH + 0.3, sz);
+            roof.castShadow = true;
+            group.add(roof);
+
+            // ★ 1F 中央穿堂前方：凸出於建築北側(面向操場)的大會司令台！ ★
+            const podiumPlatform = new THREE.Mesh(
+                new THREE.BoxGeometry(7.2, 1.0, 3.4),
+                new THREE.MeshLambertMaterial({ color: 0xfef3c7 })
+            );
+            podiumPlatform.position.set(0, 0.5, sz - depth / 2 - 1.5);
+            podiumPlatform.castShadow = true;
+            group.add(podiumPlatform);
+
+            // 司令台頂棚與講台欄杆
+            const podiumRoof = new THREE.Mesh(
+                new THREE.BoxGeometry(7.6, 0.35, 3.6),
+                new THREE.MeshLambertMaterial({ color: 0xdc2626 })
+            );
+            podiumRoof.position.set(0, 3.3, sz - depth / 2 - 1.5);
+            podiumRoof.castShadow = true;
+            group.add(podiumRoof);
+
+            // 司令台支撐柱
+            [[-3.3, -3.0], [3.3, -3.0]].forEach(([px, pzOff]) => {
+                const col = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.18, 0.18, 2.3, 12),
+                    new THREE.MeshLambertMaterial({ color: 0xfbbf24 })
+                );
+                col.position.set(px, 2.15, sz - depth / 2 + pzOff);
+                group.add(col);
+            });
+
+            // 司令台橫額招牌「司令台」
+            const podSignTex = createBuildingSignTexture('司 令 台', '#b91c1c', '#fef08a');
+            const podSign = new THREE.Mesh(
+                new THREE.BoxGeometry(4.2, 0.85, 0.25),
+                new THREE.MeshLambertMaterial({ map: podSignTex })
+            );
+            podSign.position.set(0, 3.3, sz - depth / 2 - 3.35);
+            group.add(podSign);
+
+            // ★ 司令台上的貴賓人物：長髮美麗的女校長 + 帥氣的男家長會長 + 2位來賓 ★
+            const podiumTopY = 1.0;
+            const podiumZ = sz - depth / 2 - 1.5;
+
+            function createVIP(opts) {
+                const { x, z, outfitColor, isFemaleLongHair, hasTie, scale = 1.0 } = opts;
+                const vip = new THREE.Group();
+                const skin = new THREE.MeshLambertMaterial({ color: 0xffedd5 });
+                const hairColor = new THREE.MeshLambertMaterial({ color: 0x291509 });
+
+                // 頭部
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), skin);
+                head.position.y = 1.55;
+                head.castShadow = true;
+                vip.add(head);
+
+                // 頭髮造型
+                const topHair = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.34, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.58),
+                    hairColor
+                );
+                topHair.position.y = 1.58;
+                vip.add(topHair);
+
+                if (isFemaleLongHair) {
+                    // 長髮美麗女校長的飄逸長髮
+                    const backLongHair = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.56, 0.85, 0.24),
+                        hairColor
+                    );
+                    backLongHair.position.set(0, 1.25, 0.18);
+                    vip.add(backLongHair);
+                }
+
+                // 精緻五官
+                const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+                const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), eyeMat);
+                eyeL.position.set(-0.1, 1.56, -0.29);
+                vip.add(eyeL);
+                const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), eyeMat);
+                eyeR.position.set(0.1, 1.56, -0.29);
+                vip.add(eyeR);
+
+                // 禮服 / 西裝
+                const body = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.24, 0.30, 0.72, 12),
+                    new THREE.MeshLambertMaterial({ color: outfitColor })
+                );
+                body.position.y = 0.92;
+                body.castShadow = true;
+                vip.add(body);
+
+                if (hasTie) {
+                    // 帥氣男家長會長的紅領帶與白襯衫領口
+                    const tie = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.08, 0.36, 0.06),
+                        new THREE.MeshBasicMaterial({ color: 0xdc2626 })
+                    );
+                    tie.position.set(0, 1.02, -0.26);
+                    vip.add(tie);
+                }
+
+                // 雙手 (微舉揮手致意)
+                const armGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.52, 8);
+                const armL = new THREE.Mesh(armGeo, skin);
+                armL.position.set(-0.33, 1.05, -0.08);
+                armL.rotation.z = 0.35;
+                vip.add(armL);
+
+                const armR = new THREE.Mesh(armGeo, skin);
+                armR.position.set(0.33, 1.15, -0.15);
+                armR.rotation.z = -0.75;
+                vip.add(armR);
+
+                // 雙腿
+                const legGeo = new THREE.CylinderGeometry(0.09, 0.08, 0.55, 8);
+                const legL = new THREE.Mesh(legGeo, new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+                legL.position.set(-0.12, 0.3, 0);
+                vip.add(legL);
+                const legR = new THREE.Mesh(legGeo, new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+                legR.position.set(0.12, 0.3, 0);
+                vip.add(legR);
+
+                vip.scale.setScalar(scale);
+                vip.position.set(x, podiumTopY, z);
+                group.add(vip);
+            }
+
+            // 1. 中央講台與長髮美麗的女校長 (桃紅套裝 + 飄逸長髮)
+            const lectern = new THREE.Mesh(
+                new THREE.BoxGeometry(0.9, 0.95, 0.6),
+                new THREE.MeshLambertMaterial({ color: 0x92400e })
+            );
+            lectern.position.set(0, podiumTopY + 0.48, podiumZ - 0.85);
+            group.add(lectern);
+
+            createVIP({ x: 0, z: podiumZ - 0.25, outfitColor: 0xec4899, isFemaleLongHair: true, scale: 1.02 });
+
+            // 2. 旁邊帥氣的男家長會長 (深藍西裝 + 紅領帶)
+            createVIP({ x: -1.25, z: podiumZ - 0.15, outfitColor: 0x1e3a8a, hasTie: true, scale: 1.05 });
+
+            // 3. 兩側來賓 (貴賓一與貴賓二)
+            createVIP({ x: 1.25, z: podiumZ - 0.15, outfitColor: 0x047857, hasTie: true, scale: 1.0 });
+            createVIP({ x: 2.35, z: podiumZ - 0.05, outfitColor: 0x7c3aed, isFemaleLongHair: false, scale: 0.98 });
+
+            // ★ 國旗移至保健室前方 (x = 7.8, z = 14.8，完全在操場跑道之外) 且方向左右顛倒 ★
+            const flagX = 7.8;
+            const flagZ = sz - depth / 2 - 2.0;
+            const flagBase = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.95, 1.15, 0.35, 16),
+                new THREE.MeshLambertMaterial({ color: 0xf1f5f9 })
+            );
+            flagBase.position.set(flagX, 0.18, flagZ);
+            group.add(flagBase);
+
+            const flagPole = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.08, 0.11, 7.2, 12),
+                new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+            );
+            flagPole.position.set(flagX, 3.7, flagZ);
+            flagPole.castShadow = true;
+            group.add(flagPole);
+
+            const flagMesh = new THREE.Mesh(
+                new THREE.BoxGeometry(1.9, 1.2, 0.06),
+                new THREE.MeshLambertMaterial({ color: 0xdc2626 })
+            );
+            flagMesh.position.set(flagX - 0.95, 6.5, flagZ);
+            group.add(flagMesh);
+
+            const flagCanton = new THREE.Mesh(
+                new THREE.BoxGeometry(0.85, 0.6, 0.08),
+                new THREE.MeshLambertMaterial({ color: 0x1d4ed8 })
+            );
+            flagCanton.position.set(flagX - 0.45, 6.8, flagZ);
+            group.add(flagCanton);
+
+            // ★ 1F 左邊 (x = 7.8)：保健室 + 教室 ★
+            const hcX = 7.8;
+            const healthCenter = new THREE.Mesh(
+                new THREE.BoxGeometry(4.2, 2.3, 0.3),
+                new THREE.MeshLambertMaterial({ color: 0xffffff })
+            );
+            healthCenter.position.set(hcX, 1.2, sz - depth / 2 - 0.05);
+            group.add(healthCenter);
+
+            // 保健室紅十字標誌
+            const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.0, 0.35), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+            crossV.position.set(hcX, 1.4, sz - depth / 2 - 0.1);
+            group.add(crossV);
+            const crossH = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.35, 0.35), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+            crossH.position.set(hcX, 1.4, sz - depth / 2 - 0.1);
+            group.add(crossH);
+
+            const hcSignTex = createBuildingSignTexture('1F 保健室', '#ef4444', '#ffffff');
+            const hcSign = new THREE.Mesh(
+                new THREE.BoxGeometry(3.0, 0.7, 0.25),
+                new THREE.MeshLambertMaterial({ map: hcSignTex })
+            );
+            hcSign.position.set(hcX, 2.55, sz - depth / 2 - 0.15);
+            group.add(hcSign);
+
+            // ★ 1F 最左邊（靠近保健室側，x = 12.6）：女廁 ★
+            const femaleWcX = 12.6;
+            const femaleWcWall = new THREE.Mesh(
+                new THREE.BoxGeometry(3.6, 2.4, 0.3),
+                new THREE.MeshLambertMaterial({ color: 0xfce7f3 })
+            );
+            femaleWcWall.position.set(femaleWcX, 1.2, sz - depth / 2 - 0.05);
+            group.add(femaleWcWall);
+
+            const femaleWcSignTex = createBuildingSignTexture('🚺 1F 女廁', '#db2777', '#ffffff');
+            const femaleWcSign = new THREE.Mesh(
+                new THREE.BoxGeometry(3.1, 0.7, 0.25),
+                new THREE.MeshLambertMaterial({ map: femaleWcSignTex })
+            );
+            femaleWcSign.position.set(femaleWcX, 2.55, sz - depth / 2 - 0.15);
+            group.add(femaleWcSign);
+
+            // ★ 1F 最右邊（另外一邊，x = -12.6）：男廁 ★
+            const maleWcX = -12.6;
+            const maleWcWall = new THREE.Mesh(
+                new THREE.BoxGeometry(3.6, 2.4, 0.3),
+                new THREE.MeshLambertMaterial({ color: 0xe0f2fe })
+            );
+            maleWcWall.position.set(maleWcX, 1.2, sz - depth / 2 - 0.05);
+            group.add(maleWcWall);
+
+            const maleWcSignTex = createBuildingSignTexture('🚹 1F 男廁', '#0284c7', '#ffffff');
+            const maleWcSign = new THREE.Mesh(
+                new THREE.BoxGeometry(3.1, 0.7, 0.25),
+                new THREE.MeshLambertMaterial({ map: maleWcSignTex })
+            );
+            maleWcSign.position.set(maleWcX, 2.55, sz - depth / 2 - 0.15);
+            group.add(maleWcSign);
+
+            // ★ 2F ~ 4F：班級教室 (面向操場北側與南側皆有整齊窗戶) ★
+            const winMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
+            const ledgeMat = new THREE.MeshLambertMaterial({ color: 0xfdba74 });
+
+            for (let f = 0; f < 3; f++) {
+                const fy = floor1H + f * floorH + 1.2;
+                // 北面走廊遮陽板
+                const ledgeN = new THREE.Mesh(new THREE.BoxGeometry(totalW + 0.2, 0.2, 0.6), ledgeMat);
+                ledgeN.position.set(0, fy - 0.85, sz - depth / 2 - 0.2);
+                group.add(ledgeN);
+
+                for (let x = -12.5; x <= 12.5; x += 4.15) {
+                    const winN = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.2, 0.2), winMat);
+                    winN.position.set(x, fy, sz - depth / 2 - 0.05);
+                    group.add(winN);
+
+                    const winS = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.2, 0.2), winMat);
+                    winS.position.set(x, fy, sz + depth / 2 + 0.05);
+                    group.add(winS);
+                }
+            }
+
+            // 南棟大樓招牌（拿掉「穿堂」並加寬看板，完整顯示不裁字）
+            const southSignTex = createBuildingSignTexture('南棟大樓 (1F司令台・保健室)', '#c2410c', '#ffffff');
+            const southSign = new THREE.Mesh(
+                new THREE.BoxGeometry(13.6, 1.25, 0.35),
+                new THREE.MeshLambertMaterial({ map: southSignTex })
+            );
+            southSign.position.set(0, totalH + 1.1, sz - depth / 2);
+            group.add(southSign);
+
+            // 隱形點擊感應盒 (涵蓋整個南棟大樓)
+            const hitBox = new THREE.Mesh(
+                new THREE.BoxGeometry(totalW + 1, totalH + 1.5, depth + 5),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitBox.position.set(0, totalH / 2, sz - 1.5);
+            hitBox.userData = { locationId: 'south_building' };
+            group.add(hitBox);
+
+            scene.add(group);
+            buildingMeshes.push(hitBox);
+        }
+
+        // (G) 南邊大門口：大型充氣拱門(無遮擋清晰大字) + 左側守衛室
+        function buildSouthGateAndInflatableArch() {
+            const group = new THREE.Group();
+            group.userData = { locationId: 'south_gate' };
+
+            const gateZ = 38.7;
+            const archZ = 38.0;
+
+            // 校門左右石柱
+            const pillarMat = new THREE.MeshLambertMaterial({ color: 0xfef3c7 });
+            const capMat = new THREE.MeshLambertMaterial({ color: 0xd97706 });
+            [-8.2, 8.2].forEach(px => {
+                const pillar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 3.6, 1.4), pillarMat);
+                pillar.position.set(px, 1.8, gateZ);
+                pillar.castShadow = true;
+                group.add(pillar);
+
+                const cap = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.4, 1.75), capMat);
+                cap.position.set(px, 3.75, gateZ);
+                group.add(cap);
+            });
+
+            // 充氣式彩虹圓拱門 (七彩層次彩虹環 + 兩側蓬鬆白雲底座)
+            const archRadius = 6.8;
+            const rainbowColors = [0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x3b82f6, 0x8b5cf6];
+            rainbowColors.forEach((col, idx) => {
+                const r = archRadius + 0.55 - idx * 0.22;
+                const band = new THREE.Mesh(
+                    new THREE.TorusGeometry(r, 0.14, 14, 48, Math.PI),
+                    new THREE.MeshPhongMaterial({ color: col, shininess: 65 })
+                );
+                band.position.set(0, 1.2, archZ);
+                band.castShadow = true;
+                group.add(band);
+            });
+
+            // 彩虹拱門左右蓬鬆白雲底座
+            const cloudBaseMat = new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 40 });
+            [-archRadius, archRadius].forEach(ax => {
+                const c1 = new THREE.Mesh(new THREE.SphereGeometry(1.15, 16, 16), cloudBaseMat);
+                c1.position.set(ax, 1.0, archZ);
+                group.add(c1);
+                const c2 = new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 16), cloudBaseMat);
+                c2.position.set(ax - 0.75, 0.85, archZ + 0.2);
+                group.add(c2);
+                const c3 = new THREE.Mesh(new THREE.SphereGeometry(0.9, 16, 16), cloudBaseMat);
+                c3.position.set(ax + 0.75, 0.85, archZ - 0.2);
+                group.add(c3);
+            });
+
+            // ★ 充氣拱門橫幅招牌：「三村國小校慶運動會」 (Z軸微幅前移，100%不被拱門圓環遮擋！) ★
+            const bannerTex = createBuildingSignTexture('三村國小校慶運動會', '#dc2626', '#fef08a');
+            const bannerFront = new THREE.Mesh(
+                new THREE.BoxGeometry(11.6, 1.65, 0.25),
+                new THREE.MeshLambertMaterial({ map: bannerTex })
+            );
+            bannerFront.position.set(0, 6.2, archZ + 0.92);
+            bannerFront.castShadow = true;
+            group.add(bannerFront);
+
+            const bannerBack = new THREE.Mesh(
+                new THREE.BoxGeometry(11.6, 1.65, 0.25),
+                new THREE.MeshLambertMaterial({ map: bannerTex })
+            );
+            bannerBack.position.set(0, 6.2, archZ - 0.92);
+            group.add(bannerBack);
+
+            // 充氣拱門頂部裝飾金球
+            const topBall = new THREE.Mesh(
+                new THREE.SphereGeometry(0.75, 16, 16),
+                new THREE.MeshPhongMaterial({ color: 0xfacc15, shininess: 80 })
+            );
+            topBall.position.set(0, 8.8, archZ);
+            group.add(topBall);
+
+            // ★ 守衛室改在左邊！(位於左門柱內側旁 x = -11.5, z = 35.8) ★
+            const guardGroup = new THREE.Group();
+            const gx = -11.5;
+            const gz = 35.8;
+
+            const guardBody = new THREE.Mesh(
+                new THREE.BoxGeometry(4.2, 3.2, 3.6),
+                new THREE.MeshLambertMaterial({ color: 0xfffbeb })
+            );
+            guardBody.position.set(gx, 1.6, gz);
+            guardBody.castShadow = true;
+            guardBody.receiveShadow = true;
+            guardGroup.add(guardBody);
+
+            const guardRoof = new THREE.Mesh(
+                new THREE.ConeGeometry(3.4, 1.4, 4),
+                new THREE.MeshLambertMaterial({ color: 0xd97706 })
+            );
+            guardRoof.rotation.y = Math.PI / 4;
+            guardRoof.position.set(gx, 3.9, gz);
+            guardRoof.castShadow = true;
+            guardGroup.add(guardRoof);
+
+            const guardWinFront = new THREE.Mesh(
+                new THREE.BoxGeometry(2.6, 1.2, 0.2),
+                new THREE.MeshLambertMaterial({ color: 0x38bdf8 })
+            );
+            guardWinFront.position.set(gx, 1.8, gz + 1.82);
+            guardGroup.add(guardWinFront);
+
+            const guardWinSide = new THREE.Mesh(
+                new THREE.BoxGeometry(0.2, 1.2, 2.2),
+                new THREE.MeshLambertMaterial({ color: 0x38bdf8 })
+            );
+            guardWinSide.position.set(gx + 2.12, 1.8, gz);
+            guardGroup.add(guardWinSide);
+
+            const guardSignTex = createBuildingSignTexture('守衛室', '#b45309', '#ffffff');
+            const guardSign = new THREE.Mesh(
+                new THREE.BoxGeometry(2.4, 0.65, 0.2),
+                new THREE.MeshLambertMaterial({ map: guardSignTex })
+            );
+            guardSign.position.set(gx, 2.85, gz + 1.85);
+            guardGroup.add(guardSign);
+
+            group.add(guardGroup);
+
+            // 可點擊感應區 (涵蓋左側守衛室與大門拱門)
+            const hitBox = new THREE.Mesh(
+                new THREE.BoxGeometry(19, 9.5, 7),
+                new THREE.MeshBasicMaterial({ visible: false })
+            );
+            hitBox.position.set(-1.5, 4.75, 37);
+            hitBox.userData = { locationId: 'south_gate' };
+            group.add(hitBox);
+
+            scene.add(group);
+            buildingMeshes.push(hitBox);
+        }
+
+        // (H) 參考海報風格：Q版小小運動員 (藍白隊服、紅白隊服、啦啦隊彩球、衝線紅彩帶)
+        function buildLittleAthletes() {
+            const skinMat = new THREE.MeshLambertMaterial({ color: 0xffedd5 });
+            const hairMat = new THREE.MeshLambertMaterial({ color: 0x451a03 });
+            const blueShirt = new THREE.MeshLambertMaterial({ color: 0x2563eb });
+            const redShirt = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+
+            function createAthlete(options) {
+                const { x, z, isBlue, isCheering, hasBaton, hasPomPoms, runTrack, angle, rx, rz } = options;
+                const kid = new THREE.Group();
+                const shirtMat = isBlue ? blueShirt : redShirt;
+
+                // 頭部
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 16), skinMat);
+                head.position.y = 1.55;
+                head.castShadow = true;
+                kid.add(head);
+
+                // 頭髮
+                const hair = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.44, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.58),
+                    hairMat
+                );
+                hair.position.y = 1.6;
+                kid.add(hair);
+
+                // 雙眼
+                const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+                const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), eyeMat);
+                eyeL.position.set(-0.14, 1.55, 0.38);
+                kid.add(eyeL);
+                const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 8), eyeMat);
+                eyeR.position.set(0.14, 1.55, 0.38);
+                kid.add(eyeR);
+
+                // 身體隊服
+                const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 0.65, 12), shirtMat);
+                torso.position.y = 0.92;
+                torso.castShadow = true;
+                kid.add(torso);
+
+                // 左右手臂
+                const armGeo = new THREE.CylinderGeometry(0.09, 0.09, 0.55, 8);
+                const leftArm = new THREE.Mesh(armGeo, skinMat);
+                const rightArm = new THREE.Mesh(armGeo, skinMat);
+
+                if (isCheering) {
+                    leftArm.position.set(-0.42, 1.35, 0);
+                    leftArm.rotation.z = 0.55;
+                    rightArm.position.set(0.42, 1.35, 0);
+                    rightArm.rotation.z = -0.55;
+                } else {
+                    leftArm.position.set(-0.38, 0.98, 0.08);
+                    leftArm.rotation.x = 0.4;
+                    rightArm.position.set(0.38, 0.98, -0.08);
+                    rightArm.rotation.x = -0.4;
+                }
+                kid.add(leftArm);
+                kid.add(rightArm);
+
+                // 接力棒
+                if (hasBaton) {
+                    const baton = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.05, 0.05, 0.55, 8),
+                        new THREE.MeshLambertMaterial({ color: 0xfacc15 })
+                    );
+                    baton.position.set(0.38, 1.15, 0.25);
+                    baton.rotation.x = Math.PI / 3;
+                    kid.add(baton);
+                }
+
+                // 啦啦隊彩球：左手黃色、右手白色
+                if (hasPomPoms) {
+                    const yellowPomMat = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+                    const whitePomMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+                    // 左手黃色彩球 (人物面向 +Z 時，螢幕/人物左側為 +X)
+                    const pomLeftYellow = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25, 1), yellowPomMat);
+                    pomLeftYellow.position.set(0.55, 1.62, 0.12);
+                    kid.add(pomLeftYellow);
+                    // 右手白色彩球 (人物右側為 -X)
+                    const pomRightWhite = new THREE.Mesh(new THREE.DodecahedronGeometry(0.25, 1), whitePomMat);
+                    pomRightWhite.position.set(-0.55, 1.62, 0.12);
+                    kid.add(pomRightWhite);
+                }
+
+                // 雙腿
+                const legGeo = new THREE.CylinderGeometry(0.11, 0.1, 0.55, 8);
+                const leftLeg = new THREE.Mesh(legGeo, skinMat);
+                leftLeg.position.set(-0.16, 0.32, 0);
+                kid.add(leftLeg);
+
+                const rightLeg = new THREE.Mesh(legGeo, skinMat);
+                rightLeg.position.set(0.16, 0.32, 0);
+                kid.add(rightLeg);
+
+                kid.position.set(x, 0.2, z);
+                scene.add(kid);
+
+                athletes.push({
+                    group: kid,
+                    leftArm,
+                    rightArm,
+                    leftLeg,
+                    rightLeg,
+                    baseY: 0.2,
+                    isCheering: !!isCheering,
+                    runTrack: !!runTrack,
+                    angle: angle || 0,
+                    rx: rx || 10.5,
+                    rz: rz || 12.5,
+                    speed: 8 + Math.random() * 4,
+                    phase: Math.random() * Math.PI * 2
+                });
+            }
+
+            // 1. 跑道上奔跑接力的小小運動員 (藍隊與紅隊)
+            createAthlete({ x: 10.5, z: -2, isBlue: true, runTrack: true, angle: 0.1, rx: 10.2, rz: 12.2 });
+            createAthlete({ x: 9.5, z: -4, isBlue: false, hasBaton: true, runTrack: true, angle: -0.35, rx: 9.2, rz: 11.2 });
+            createAthlete({ x: -10.2, z: -2, isBlue: true, hasBaton: true, runTrack: true, angle: 3.1, rx: 10.2, rz: 12.2 });
+            createAthlete({ x: -9.2, z: 2, isBlue: false, runTrack: true, angle: 2.7, rx: 9.2, rz: 11.2 });
+
+            // 跑道隱形點擊感應圈（讓使用者直接點擊 3D 跑道也能查看跑道賽程表）
+            const trackRingHit = new THREE.Mesh(
+                new THREE.RingGeometry(8.5, 12.5, 32),
+                new THREE.MeshBasicMaterial({ visible: false, side: THREE.DoubleSide })
+            );
+            trackRingHit.rotation.x = -Math.PI / 2;
+            trackRingHit.position.set(0, 0.35, -2);
+            trackRingHit.userData = { locationId: 'track' };
+            scene.add(trackRingHit);
+            buildingMeshes.push(trackRingHit);
+
+            // 2. 場邊拿「左手黃、右手白」彩球加油的啦啦隊與歡呼小朋友
+            createAthlete({ x: 12.6, z: 1.5, isBlue: false, isCheering: true, hasPomPoms: true });
+            createAthlete({ x: 12.6, z: 3.2, isBlue: true, isCheering: true, hasPomPoms: true });
+            createAthlete({ x: 5.1, z: -6.8, isBlue: true, isCheering: true, hasPomPoms: true });
+
+            // 拱門到大門迎賓大道左右兩側啦啦隊歡迎隊伍（左手黃、右手白彩球）
+            [27.2, 30.2, 33.2].forEach((cz, idx) => {
+                createAthlete({ x: -4.2, z: cz, isBlue: idx % 2 === 0, isCheering: true, hasPomPoms: true });
+                createAthlete({ x: 4.2, z: cz, isBlue: idx % 2 !== 0, isCheering: true, hasPomPoms: true });
+            });
+
+            // 3. ★ 西棟 1F 風雨操場：一組 7v7 學生拔河比賽 (藍隊 7 人 vs 紅隊 7 人，共 14 人) ★
+            buildTugOfWarMatch();
+
+            // ★ 中央球場橘色場地右下方：新增一顆稍微大一點的榕樹 ★
+            const banyanTree = new THREE.Group();
+            const banyanTrunk = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.45, 0.72, 2.3, 10),
+                new THREE.MeshLambertMaterial({ color: 0x6b3e1a })
+            );
+            banyanTrunk.position.y = 1.15;
+            banyanTrunk.castShadow = true;
+            banyanTree.add(banyanTrunk);
+
+            const banyanCanopyMat = new THREE.MeshLambertMaterial({ color: 0x15803d });
+            const banyanCrownMain = new THREE.Mesh(new THREE.DodecahedronGeometry(2.35, 1), banyanCanopyMat);
+            banyanCrownMain.position.set(0, 3.25, 0);
+            banyanCrownMain.scale.set(1.25, 0.85, 1.15);
+            banyanCrownMain.castShadow = true;
+            banyanTree.add(banyanCrownMain);
+
+            const banyanCrownSide = new THREE.Mesh(new THREE.DodecahedronGeometry(1.55, 1), new THREE.MeshLambertMaterial({ color: 0x16a34a }));
+            banyanCrownSide.position.set(1.15, 2.85, 0.7);
+            banyanCrownSide.scale.set(1.1, 0.8, 1.0);
+            banyanCrownSide.castShadow = true;
+            banyanTree.add(banyanCrownSide);
+
+            banyanTree.position.set(5.4, 0.2, 4.8);
+            scene.add(banyanTree);
+        }
+
+        // (H-2) 西棟 1F 風雨操場一組 7v7 拔河隊伍（藍隊 7 人 vs 紅隊 7 人緊握麻繩拉鋸）
+        let tugOfWarGroup = null;
+        function buildTugOfWarMatch() {
+            const courtX = -24;
+            const courtZ = -2;
+            tugOfWarGroup = new THREE.Group();
+
+            // 拔河麻繩 (沿南北 Z 軸延伸)
+            const rope = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.07, 0.07, 17.5, 10),
+                new THREE.MeshLambertMaterial({ color: 0xd97706 })
+            );
+            rope.rotation.x = Math.PI / 2;
+            rope.position.set(0, 0.92, 0);
+            tugOfWarGroup.add(rope);
+
+            // 中央紅色決勝標記布條
+            const centerFlag = new THREE.Mesh(
+                new THREE.BoxGeometry(0.14, 0.55, 0.14),
+                new THREE.MeshBasicMaterial({ color: 0xef4444 })
+            );
+            centerFlag.position.set(0, 0.68, 0);
+            tugOfWarGroup.add(centerFlag);
+
+            const skinMat = new THREE.MeshLambertMaterial({ color: 0xffedd5 });
+            const hairMat = new THREE.MeshLambertMaterial({ color: 0x3b1d08 });
+            const blueMat = new THREE.MeshLambertMaterial({ color: 0x2563eb });
+            const redMat = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+
+            function createPuller(isBlue, idx) {
+                const puller = new THREE.Group();
+                const shirtMat = isBlue ? blueMat : redMat;
+                // 北側藍隊面向南(+Z)往北後仰拉；南側紅隊面向北(-Z)往南後仰拉
+                const dirSign = isBlue ? -1 : 1;
+                const zOffset = dirSign * (1.55 + idx * 0.95);
+                const xStagger = (idx % 2 === 0 ? 0.22 : -0.22);
+
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 12), skinMat);
+                head.position.set(0, 1.32, dirSign * 0.16);
+                puller.add(head);
+
+                const hair = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.34, 12, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+                    hairMat
+                );
+                hair.position.set(0, 1.36, dirSign * 0.16);
+                puller.add(hair);
+
+                const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.55, 10), shirtMat);
+                torso.position.set(0, 0.85, dirSign * 0.08);
+                torso.rotation.x = dirSign * 0.34; // 向後傾身用力拉繩
+                puller.add(torso);
+
+                // 雙手向前緊握麻繩
+                const armGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.52, 8);
+                const armL = new THREE.Mesh(armGeo, skinMat);
+                armL.position.set(-0.14, 0.92, -dirSign * 0.18);
+                armL.rotation.x = Math.PI / 2;
+                puller.add(armL);
+
+                const armR = new THREE.Mesh(armGeo, skinMat);
+                armR.position.set(0.14, 0.92, -dirSign * 0.18);
+                armR.rotation.x = Math.PI / 2;
+                puller.add(armR);
+
+                // 雙腿前後蹬地支撐
+                const legGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.52, 8);
+                const legFront = new THREE.Mesh(legGeo, skinMat);
+                legFront.position.set(-0.1, 0.3, -dirSign * 0.14);
+                legFront.rotation.x = -dirSign * 0.35;
+                puller.add(legFront);
+
+                const legBack = new THREE.Mesh(legGeo, skinMat);
+                legBack.position.set(0.1, 0.3, dirSign * 0.18);
+                legBack.rotation.x = dirSign * 0.35;
+                puller.add(legBack);
+
+                puller.position.set(xStagger, 0.25, zOffset);
+                tugOfWarGroup.add(puller);
+            }
+
+            // 建立一組：藍隊 7 人 vs 紅隊 7 人
+            for (let i = 0; i < 7; i++) {
+                createPuller(true, i);
+                createPuller(false, i);
+            }
+
+            tugOfWarGroup.position.set(courtX, 0, courtZ);
+            scene.add(tugOfWarGroup);
+        }
+
+        // (I) 校園樹木、漂浮雲朵、笑臉太陽與校慶運動會歡樂裝飾布置
+        function buildDecorations() {
+            const treePositions = [
+                [-29, -31], [-20, -31], [20, -31], [29, -31],
+                [-29, 32], [-18, 32], [18, 32], [29, 32],
+                [-16, -18], [16, -18], [-17, 13], [17, 13]
+            ];
+
+            const trunkMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+            const leavesMat1 = new THREE.MeshLambertMaterial({ color: 0x22c55e });
+            const leavesMat2 = new THREE.MeshLambertMaterial({ color: 0x16a34a });
+
+            treePositions.forEach(([x, z], idx) => {
+                const tree = new THREE.Group();
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.45, 2, 8), trunkMat);
+                trunk.position.y = 1;
+                trunk.castShadow = true;
+                tree.add(trunk);
+
+                const crown = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(1.6, 1),
+                    idx % 2 === 0 ? leavesMat1 : leavesMat2
+                );
+                crown.position.y = 2.8;
+                crown.castShadow = true;
+                tree.add(crown);
+
+                tree.position.set(x, 0, z);
+                scene.add(tree);
+            });
+
+            // ★ 參考海報左上角：溫暖笑臉小太陽 ★
+            const sunGroup = new THREE.Group();
+            const sunCore = new THREE.Mesh(
+                new THREE.SphereGeometry(3.2, 24, 24),
+                new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+            );
+            sunGroup.add(sunCore);
+            // 太陽光芒
+            for (let i = 0; i < 12; i++) {
+                const angle = (i / 12) * Math.PI * 2;
+                const ray = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.65, 1.8, 8),
+                    new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+                );
+                ray.position.set(Math.cos(angle) * 4.3, Math.sin(angle) * 4.3, 0);
+                ray.rotation.z = angle - Math.PI / 2;
+                sunGroup.add(ray);
+            }
+            sunGroup.position.set(-34, 34, -36);
+            scene.add(sunGroup);
+
+            // ★ 校慶班級休息帳篷 (操場東西兩側各排一列彩色頂棚帳篷) ★
+            const tentColors = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981, 0x8b5cf6];
+            const tentCoords = [
+                [-16.2, -9], [-16.2, -2], [-16.2, 5],
+                [16.2, -9], [16.2, -2], [16.2, 11]
+            ];
+            tentCoords.forEach(([tx, tz], idx) => {
+                const tent = new THREE.Group();
+                const roof = new THREE.Mesh(
+                    new THREE.ConeGeometry(2.3, 1.3, 4),
+                    new THREE.MeshLambertMaterial({ color: tentColors[idx % tentColors.length] })
+                );
+                roof.rotation.y = Math.PI / 4;
+                roof.position.y = 2.6;
+                roof.castShadow = true;
+                tent.add(roof);
+
+                // 四根帳篷白鐵腳柱
+                const poleMat = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+                [[-1.3, -1.3], [1.3, -1.3], [-1.3, 1.3], [1.3, 1.3]].forEach(([px, pz]) => {
+                    const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.1, 6), poleMat);
+                    p.position.set(px, 1.05, pz);
+                    tent.add(p);
+                });
+
+                tent.position.set(tx, 0, tz);
+                scene.add(tent);
+            });
+
+            // ★ 校慶七彩三角旗串 (橫跨操場四角與建築之間) ★
+            const buntingColors = [0xef4444, 0xfacc15, 0x3b82f6, 0x22c55e, 0xec4899, 0xf97316];
+            function createBuntingLine(p1, p2, count) {
+                const lineGroup = new THREE.Group();
+                for (let i = 1; i < count; i++) {
+                    const t = i / count;
+                    const x = p1.x + (p2.x - p1.x) * t;
+                    const z = p1.z + (p2.z - p1.z) * t;
+                    const sag = Math.sin(t * Math.PI) * 1.1; // 自然下垂弧度
+                    const y = p1.y + (p2.y - p1.y) * t - sag;
+
+                    const flag = new THREE.Mesh(
+                        new THREE.ConeGeometry(0.32, 0.65, 3),
+                        new THREE.MeshBasicMaterial({
+                            color: buntingColors[i % buntingColors.length],
+                            side: THREE.DoubleSide
+                        })
+                    );
+                    flag.rotation.x = Math.PI;
+                    flag.position.set(x, y, z);
+                    lineGroup.add(flag);
+                }
+                scene.add(lineGroup);
+            }
+
+            // 連接四棟大樓屋簷與操場四周的彩旗串
+            createBuntingLine({ x: -20, y: 14, z: -14 }, { x: -11, y: 9.5, z: -21 }, 14);
+            createBuntingLine({ x: 20, y: 13.5, z: -14 }, { x: 11, y: 9.5, z: -21 }, 14);
+            createBuntingLine({ x: -20, y: 14, z: 10 }, { x: -14, y: 10.5, z: 17 }, 14);
+            createBuntingLine({ x: 20, y: 13.5, z: 10 }, { x: 14, y: 10.5, z: 17 }, 14);
+            createBuntingLine({ x: -11, y: 9.5, z: -21 }, { x: 11, y: 9.5, z: -21 }, 16);
+
+            // ★ 迎賓大道兩側直立校慶關東旗 & 繽紛花圃盆栽 ★
+            const bannerColors = [0xef4444, 0xfacc15, 0x3b82f6, 0x10b981, 0xec4899];
+            [27.5, 30.5, 33.5].forEach((fz, idx) => {
+                [-5.5, 5.5].forEach((fx, sideIdx) => {
+                    const pole = new THREE.Mesh(
+                        new THREE.CylinderGeometry(0.06, 0.08, 3.6, 8),
+                        new THREE.MeshLambertMaterial({ color: 0xf8fafc })
+                    );
+                    pole.position.set(fx, 1.8, fz);
+                    scene.add(pole);
+
+                    const cloth = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.08, 1.8, 0.65),
+                        new THREE.MeshLambertMaterial({ color: bannerColors[(idx + sideIdx) % bannerColors.length] })
+                    );
+                    cloth.position.set(fx + (fx < 0 ? 0.35 : -0.35), 2.5, fz);
+                    scene.add(cloth);
+                });
+            });
+
+            // 校園廣場彩色花圃與氣球束裝飾
+            const flowerColors = [0xf43f5e, 0xfacc15, 0xa855f7, 0xf97316];
+            [[-15.5, 27], [15.5, 27], [-15.5, 14.5], [15.5, 14.5]].forEach(([px, pz], idx) => {
+                const planter = new THREE.Mesh(
+                    new THREE.CylinderGeometry(1.1, 0.9, 0.55, 12),
+                    new THREE.MeshLambertMaterial({ color: 0xd97706 })
+                );
+                planter.position.set(px, 0.28, pz);
+                scene.add(planter);
+
+                for (let f = 0; f < 5; f++) {
+                    const ang = (f / 5) * Math.PI * 2;
+                    const bloom = new THREE.Mesh(
+                        new THREE.DodecahedronGeometry(0.32, 0),
+                        new THREE.MeshLambertMaterial({ color: flowerColors[(idx + f) % flowerColors.length] })
+                    );
+                    bloom.position.set(px + Math.cos(ang) * 0.48, 0.68, pz + Math.sin(ang) * 0.48);
+                    scene.add(bloom);
+                }
+
+                // 飄浮裝飾氣球
+                const balloon = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.55, 14, 14),
+                    new THREE.MeshPhongMaterial({ color: flowerColors[idx % flowerColors.length], shininess: 80 })
+                );
+                balloon.scale.set(0.9, 1.15, 0.9);
+                balloon.position.set(px, 3.2, pz);
+                scene.add(balloon);
+                balloons.push({ mesh: balloon, baseY: 3.2, phase: idx * 1.1 });
+            });
+
+            // 天空漂浮白雲
+            const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+            for (let i = 0; i < 6; i++) {
+                const cloud = new THREE.Group();
+                for (let j = 0; j < 3; j++) {
+                    const puff = new THREE.Mesh(new THREE.SphereGeometry(1.8 + j * 0.3, 12, 12), cloudMat);
+                    puff.position.set(j * 1.8, (j % 2) * 0.5, 0);
+                    cloud.add(puff);
+                }
+                cloud.position.set(-40 + i * 16, 26 + (i % 3) * 3, -28 + (i % 2) * 18);
+                scene.add(cloud);
+                clouds.push(cloud);
+            }
+
+            // ★ 學校周遭外圍綠色草地：運動會與社區周邊建築造景 (不影響學校主體) ★
+            buildSurroundingCampusStructures();
+        }
+
+        // (I-2) 學校周遭外圍綠色區塊的運動會與社區建築裝飾
+        function buildSurroundingCampusStructures() {
+            const outerGroup = new THREE.Group();
+
+            // 1. 西北側外圍草地：社區運動補給站 / 涼亭小屋 (位於西牆外 x = -46, z = -22)
+            const pavilionGroup = new THREE.Group();
+            const pavFloor = new THREE.Mesh(
+                new THREE.BoxGeometry(8.5, 0.35, 7.5),
+                new THREE.MeshLambertMaterial({ color: 0xd6d3d1 })
+            );
+            pavFloor.position.y = 0.18;
+            pavFloor.receiveShadow = true;
+            pavilionGroup.add(pavFloor);
+
+            const pavWall = new THREE.Mesh(
+                new THREE.BoxGeometry(7.2, 2.8, 6.2),
+                new THREE.MeshLambertMaterial({ color: 0xfef9c3 })
+            );
+            pavWall.position.y = 1.75;
+            pavWall.castShadow = true;
+            pavilionGroup.add(pavWall);
+
+            const pavRoof = new THREE.Mesh(
+                new THREE.ConeGeometry(6.8, 2.2, 4),
+                new THREE.MeshLambertMaterial({ color: 0x0d9488 })
+            );
+            pavRoof.rotation.y = Math.PI / 4;
+            pavRoof.position.y = 4.25;
+            pavRoof.castShadow = true;
+            pavilionGroup.add(pavRoof);
+
+            const pavSignTex = createBuildingSignTexture('運動補給站', '#0f766e', '#ffffff');
+            const pavSign = new THREE.Mesh(
+                new THREE.BoxGeometry(3.8, 0.75, 0.2),
+                new THREE.MeshLambertMaterial({ map: pavSignTex })
+            );
+            pavSign.position.set(0, 2.3, 3.22);
+            pavilionGroup.add(pavSign);
+
+            pavilionGroup.position.set(-46, 0, -22);
+            outerGroup.add(pavilionGroup);
+
+            // 2. 西南側鹽行路旁外圍草地：禹帝宮廟前廣場與小牌樓意象 (x = -34, z = 54)
+            const templeGroup = new THREE.Group();
+            const plaza = new THREE.Mesh(
+                new THREE.BoxGeometry(14, 0.25, 10),
+                new THREE.MeshLambertMaterial({ color: 0xe7e5e4 })
+            );
+            plaza.position.y = 0.12;
+            plaza.receiveShadow = true;
+            templeGroup.add(plaza);
+
+            const hall = new THREE.Mesh(
+                new THREE.BoxGeometry(9.5, 3.4, 6.2),
+                new THREE.MeshLambertMaterial({ color: 0xfef2f2 })
+            );
+            hall.position.set(0, 1.9, -0.5);
+            hall.castShadow = true;
+            templeGroup.add(hall);
+
+            const hallRoof = new THREE.Mesh(
+                new THREE.ConeGeometry(7.6, 2.5, 4),
+                new THREE.MeshLambertMaterial({ color: 0xb91c1c })
+            );
+            hallRoof.rotation.y = Math.PI / 4;
+            hallRoof.position.set(0, 4.85, -0.5);
+            hallRoof.castShadow = true;
+            templeGroup.add(hallRoof);
+
+            const templeSignTex = createBuildingSignTexture('禹帝宮廣場', '#991b1b', '#fef08a');
+            const templeSign = new THREE.Mesh(
+                new THREE.BoxGeometry(4.4, 0.8, 0.22),
+                new THREE.MeshLambertMaterial({ map: templeSignTex })
+            );
+            templeSign.position.set(0, 2.5, 2.72);
+            templeGroup.add(templeSign);
+
+            templeGroup.position.set(-32, 0, 54.5);
+            outerGroup.add(templeGroup);
+
+            // 3. 東北側仁愛街外圍草地：社區里民活動中心 / 健身休憩棚 (x = 50, z = -20)
+            const centerGroup = new THREE.Group();
+            const cBase = new THREE.Mesh(
+                new THREE.BoxGeometry(10, 0.3, 8),
+                new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+            );
+            cBase.position.y = 0.15;
+            cBase.receiveShadow = true;
+            centerGroup.add(cBase);
+
+            const cBody = new THREE.Mesh(
+                new THREE.BoxGeometry(8.8, 3.2, 6.8),
+                new THREE.MeshLambertMaterial({ color: 0xf0fdf4 })
+            );
+            cBody.position.y = 1.9;
+            cBody.castShadow = true;
+            centerGroup.add(cBody);
+
+            const cRoof = new THREE.Mesh(
+                new THREE.BoxGeometry(9.6, 0.55, 7.6),
+                new THREE.MeshLambertMaterial({ color: 0x2563eb })
+            );
+            cRoof.position.y = 3.75;
+            cRoof.castShadow = true;
+            centerGroup.add(cRoof);
+
+            const cSignTex = createBuildingSignTexture('社區活動中心', '#1e40af', '#ffffff');
+            const cSign = new THREE.Mesh(
+                new THREE.BoxGeometry(4.4, 0.75, 0.22),
+                new THREE.MeshLambertMaterial({ map: cSignTex })
+            );
+            cSign.position.set(0, 2.3, -3.52);
+            centerGroup.add(cSign);
+
+            centerGroup.position.set(50, 0, -20);
+            outerGroup.add(centerGroup);
+
+            // 4. 東南側鹽行路與仁愛街交會外圍草地：運動會加油看台小棚與花叢 (x = 46, z = 53)
+            const standGroup = new THREE.Group();
+            const standBase = new THREE.Mesh(
+                new THREE.BoxGeometry(9, 0.3, 6.5),
+                new THREE.MeshLambertMaterial({ color: 0xfef3c7 })
+            );
+            standBase.position.y = 0.15;
+            standGroup.add(standBase);
+
+            const standCanopy = new THREE.Mesh(
+                new THREE.BoxGeometry(8.2, 0.4, 5.6),
+                new THREE.MeshLambertMaterial({ color: 0xf59e0b })
+            );
+            standCanopy.position.y = 3.3;
+            standCanopy.castShadow = true;
+            standGroup.add(standCanopy);
+
+            [[-3.6, -2.3], [3.6, -2.3], [-3.6, 2.3], [3.6, 2.3]].forEach(([px, pz]) => {
+                const leg = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.12, 0.12, 3.1, 8),
+                    new THREE.MeshLambertMaterial({ color: 0x94a3b8 })
+                );
+                leg.position.set(px, 1.65, pz);
+                standGroup.add(leg);
+            });
+
+            const standSignTex = createBuildingSignTexture('親子加油站', '#d97706', '#ffffff');
+            const standSign = new THREE.Mesh(
+                new THREE.BoxGeometry(3.8, 0.72, 0.2),
+                new THREE.MeshLambertMaterial({ map: standSignTex })
+            );
+            standSign.position.set(0, 3.3, 2.92);
+            standGroup.add(standSign);
+
+            standGroup.position.set(46, 0, 53);
+            outerGroup.add(standGroup);
+
+            // 5. 外圍草地小樹群與彩色灌木叢點綴
+            const outerTrees = [
+                [-52, -6], [-48, 14], [-50, 38],
+                [52, 4], [52, 26], [-18, -50], [18, -50], [12, 54]
+            ];
+            const oTrunkMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+            const oLeafMat = new THREE.MeshLambertMaterial({ color: 0x4ade80 });
+            const bushColors = [0xfb7185, 0xfacc15, 0x38bdf8, 0xa78bfa];
+
+            outerTrees.forEach(([ox, oz], idx) => {
+                const t = new THREE.Group();
+                const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.4, 1.8, 8), oTrunkMat);
+                tr.position.y = 0.9;
+                t.add(tr);
+                const cr = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45, 1), oLeafMat);
+                cr.position.y = 2.4;
+                cr.castShadow = true;
+                t.add(cr);
+                t.position.set(ox, 0, oz);
+                outerGroup.add(t);
+
+                // 樹旁加一叢低矮彩色灌木
+                const bush = new THREE.Mesh(
+                    new THREE.DodecahedronGeometry(0.65, 0),
+                    new THREE.MeshLambertMaterial({ color: bushColors[idx % bushColors.length] })
+                );
+                bush.position.set(ox + 1.5, 0.45, oz + 0.8);
+                outerGroup.add(bush);
+            });
+
+            scene.add(outerGroup);
+        }
+
+        // (J) ★ 各個有說明欄的場地上方加入「專屬主題 3D 立體小圖示」地標提示 ★
+        function createThemed3DIcon(locationId) {
+            const iconGroup = new THREE.Group();
+
+            if (locationId === 'south_building') {
+                // 南棟司令台：榮耀金獎盃
+                const goldMat = new THREE.MeshPhongMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.25, shininess: 110 });
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 0.28, 16), new THREE.MeshLambertMaterial({ color: 0x78350f }));
+                base.position.y = 0.2;
+                iconGroup.add(base);
+                const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.2, 0.45, 12), goldMat);
+                stem.position.y = 0.55;
+                iconGroup.add(stem);
+                const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.28, 0.85, 16), goldMat);
+                cup.position.y = 1.15;
+                iconGroup.add(cup);
+                const handleGeo = new THREE.TorusGeometry(0.28, 0.06, 8, 16);
+                const leftH = new THREE.Mesh(handleGeo, goldMat);
+                leftH.position.set(-0.55, 1.18, 0);
+                iconGroup.add(leftH);
+                const rightH = new THREE.Mesh(handleGeo, goldMat);
+                rightH.position.set(0.55, 1.18, 0);
+                iconGroup.add(rightH);
+            } else if (locationId === 'playground') {
+                // 中央球場：立體白色運動足球（經典黑白五邊形造型）＋ 交叉加油小旗幟
+                const soccer = new THREE.Mesh(
+                    new THREE.IcosahedronGeometry(0.75, 1),
+                    new THREE.MeshPhongMaterial({ color: 0xffffff, shininess: 85 })
+                );
+                soccer.position.y = 1.05;
+                iconGroup.add(soccer);
+
+                const patchMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+                [
+                    [0, 1.05, 0.72], [0, 1.05, -0.72],
+                    [0.72, 1.05, 0], [-0.72, 1.05, 0],
+                    [0, 1.75, 0]
+                ].forEach(([px, py, pz]) => {
+                    const patch = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), patchMat);
+                    patch.position.set(px, py, pz);
+                    iconGroup.add(patch);
+                });
+            } else if (locationId === 'teaching_building') {
+                // 西棟風雨球場：立體橘色籃球
+                const bball = new THREE.Mesh(
+                    new THREE.SphereGeometry(0.8, 20, 20),
+                    new THREE.MeshPhongMaterial({ color: 0xf97316, shininess: 60 })
+                );
+                bball.position.y = 1.05;
+                iconGroup.add(bball);
+                const stripeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+                const s1 = new THREE.Mesh(new THREE.TorusGeometry(0.81, 0.03, 8, 24), stripeMat);
+                s1.position.y = 1.05;
+                iconGroup.add(s1);
+                const s2 = new THREE.Mesh(new THREE.TorusGeometry(0.81, 0.03, 8, 24), stripeMat);
+                s2.rotation.y = Math.PI / 2;
+                s2.position.y = 1.05;
+                iconGroup.add(s2);
+            } else if (locationId === 'track') {
+                // 紅色 PU 跑道：金色接力棒與衝線彩帶
+                const baton = new THREE.Mesh(
+                    new THREE.CylinderGeometry(0.18, 0.18, 1.5, 16),
+                    new THREE.MeshPhongMaterial({ color: 0xfacc15, emissive: 0xd97706, emissiveIntensity: 0.25, shininess: 100 })
+                );
+                baton.rotation.z = Math.PI / 4;
+                baton.position.y = 1.1;
+                iconGroup.add(baton);
+                const ribbon = new THREE.Mesh(
+                    new THREE.TorusGeometry(0.85, 0.09, 8, 24),
+                    new THREE.MeshLambertMaterial({ color: 0xef4444 })
+                );
+                ribbon.rotation.x = Math.PI / 2.5;
+                ribbon.position.y = 1.1;
+                iconGroup.add(ribbon);
+            } else if (locationId === 'south_gate') {
+                // 大門口：喜氣紅黃雙色校慶氣球束
+                const bRed = new THREE.Mesh(new THREE.SphereGeometry(0.65, 16, 16), new THREE.MeshPhongMaterial({ color: 0xef4444, shininess: 80 }));
+                bRed.scale.set(0.9, 1.15, 0.9);
+                bRed.position.set(-0.32, 1.25, 0);
+                iconGroup.add(bRed);
+                const bYellow = new THREE.Mesh(new THREE.SphereGeometry(0.6, 16, 16), new THREE.MeshPhongMaterial({ color: 0xfacc15, shininess: 80 }));
+                bYellow.scale.set(0.9, 1.15, 0.9);
+                bYellow.position.set(0.35, 1.05, 0.15);
+                iconGroup.add(bYellow);
+            } else if (locationId === 'library') {
+                // 北棟圖書館／幼稚園：立體翻開的繪本故事書
+                const cover = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.16, 1.05), new THREE.MeshLambertMaterial({ color: 0x7c3aed }));
+                cover.rotation.x = 0.35;
+                cover.position.y = 1.0;
+                iconGroup.add(cover);
+                const pageL = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.95), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+                pageL.rotation.set(0.35, 0, 0.18);
+                pageL.position.set(-0.32, 1.12, 0);
+                iconGroup.add(pageL);
+                const pageR = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.95), new THREE.MeshLambertMaterial({ color: 0xffffff }));
+                pageR.rotation.set(0.35, 0, -0.18);
+                pageR.position.set(0.32, 1.12, 0);
+                iconGroup.add(pageR);
+            } else {
+                // 東棟行政與停車場：立體綠寶石菱形地標
+                const gem = new THREE.Mesh(
+                    new THREE.OctahedronGeometry(0.85, 0),
+                    new THREE.MeshPhongMaterial({ color: 0x10b981, emissive: 0x047857, emissiveIntensity: 0.25, shininess: 100 })
+                );
+                gem.position.y = 1.1;
+                iconGroup.add(gem);
+            }
+
+            return iconGroup;
+        }
+
+        function buildLandmarkPins() {
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+
+            CAMPUS_LOCATIONS.forEach((loc, idx) => {
+                const pinGroup = new THREE.Group();
+                pinGroup.userData = { locationId: loc.id };
+
+                const themedMesh = createThemed3DIcon(loc.id);
+                pinGroup.add(themedMesh);
+
+                const glowRing = new THREE.Mesh(new THREE.RingGeometry(0.65, 1.05, 24), ringMat);
+                glowRing.rotation.x = -Math.PI / 2;
+                glowRing.position.y = -0.15;
+                pinGroup.add(glowRing);
+
+                const baseY = loc.position.y + 1.15;
+                pinGroup.position.set(loc.position.x, baseY, loc.position.z);
+                scene.add(pinGroup);
+
+                // 讓點擊 3D 主題圖示也能直接開啟該場地說明
+                themedMesh.traverse(child => {
+                    if (child.isMesh) {
+                        child.userData = { locationId: loc.id };
+                        buildingMeshes.push(child);
+                    }
+                });
+
+                landmarkPins.push({
+                    group: pinGroup,
+                    star: themedMesh,
+                    ring: glowRing,
+                    baseY,
+                    phase: idx * 0.75
+                });
+            });
+        }
+
+        // 輔助函式：建立大樓立體看板貼圖
+        function createBuildingSignTexture(text, bgColor, textColor) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 640;
+            canvas.height = 128;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = bgColor;
+            ctx.fillRect(0, 0, 640, 128);
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 8;
+            ctx.strokeRect(6, 6, 628, 116);
+
+            ctx.fillStyle = textColor;
+            ctx.font = 'bold 48px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 320, 66);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = 4;
+            return tex;
+        }
+
+        // ==========================================
+        // 4. UI 互動、3D 浮動標籤與語音導覽
+        // ==========================================
+        function initUI() {
+            const labelsContainer = document.getElementById('labels-container');
+            const desktopList = document.getElementById('location-list');
+            const mobileBar = document.getElementById('mobile-location-bar');
+
+            CAMPUS_LOCATIONS.forEach(loc => {
+                // 1. 建立 3D 浮動專屬主題地標標籤 (每個地點顯示各自適合的小圖示，不重複出現)
+                const marker = document.createElement('div');
+                marker.className = 'marker-label animate-float';
+                marker.innerHTML = `
+                    <div class="flex items-center gap-1.5 px-3 py-1 rounded-full shadow-xl border-2 border-white text-white font-bold text-xs sm:text-sm whitespace-nowrap" style="background-color: ${loc.color};">
+                        <span class="text-sm drop-shadow">${loc.icon}</span>
+                        <span>${loc.name.split('（')[0]}</span>
+                    </div>
+                    <div class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-t-[8px] mx-auto" style="border-top-color: ${loc.color};"></div>
+                `;
+                marker.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    selectLocation(loc.id);
+                });
+                labelsContainer.appendChild(marker);
+                labelElements[loc.id] = marker;
+
+                // 2. 建立桌面版左側清單按鈕 (使用各地點專屬小圖示)
+                const btn = document.createElement('button');
+                btn.className = 'w-full text-left px-2.5 py-2 rounded-xl hover:bg-white/90 text-xs font-bold text-slate-700 flex items-center justify-between transition group';
+                btn.innerHTML = `
+                    <div class="flex items-center gap-2 truncate">
+                        <span class="w-6 h-6 rounded-full flex items-center justify-center text-white text-xs shrink-0 shadow-sm" style="background-color: ${loc.color}">${loc.icon}</span>
+                        <span class="truncate">${loc.name.split('（')[0]}</span>
+                    </div>
+                    <span class="text-[10px] text-slate-400 group-hover:text-slate-600 shrink-0">${loc.direction.split(' ')[0]}</span>
+                `;
+                btn.onclick = () => selectLocation(loc.id);
+                desktopList.appendChild(btn);
+
+                // 3. 建立手機版底部快捷按鈕
+                const mBtn = document.createElement('button');
+                mBtn.className = 'shrink-0 glass-panel px-3 py-2 rounded-full shadow-md text-xs font-bold text-slate-800 flex items-center gap-1.5 border border-white active:scale-95';
+                mBtn.innerHTML = `<span>${loc.icon}</span><span>${loc.name.split('（')[0]}</span>`;
+                mBtn.onclick = () => selectLocation(loc.id);
+                mobileBar.appendChild(mBtn);
+            });
+        }
+
+        // 選擇地點：平滑移動鏡頭 + 顯示資訊卡 + 語音播報
+        function selectLocation(locationId) {
+            const loc = CAMPUS_LOCATIONS.find(l => l.id === locationId);
+            if (!loc) return;
+            currentSelectedLoc = loc;
+
+            // 平滑飛向該建築視角
+            desiredLookAt.set(loc.position.x, loc.position.y * 0.4, loc.position.z);
+            const dx = loc.cameraOffset.x - desiredLookAt.x;
+            const dy = loc.cameraOffset.y - desiredLookAt.y;
+            const dz = loc.cameraOffset.z - desiredLookAt.z;
+            const r = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            desiredSpherical.radius = Math.max(18, Math.min(65, r));
+            desiredSpherical.phi = Math.acos(Math.max(-0.99, Math.min(0.99, dy / r)));
+            desiredSpherical.theta = Math.atan2(dx, dz);
+
+            // 更新資訊卡片內容
+            const card = document.getElementById('info-card');
+            const headerBg = document.getElementById('info-header-bg');
+            headerBg.className = `bg-gradient-to-r ${loc.headerGradient} p-4 text-white flex justify-between items-start`;
+            
+            document.getElementById('info-badge').textContent = `${loc.direction}・${loc.badge}`;
+            document.getElementById('info-title').textContent = `${loc.icon} ${loc.name}`;
+            document.getElementById('info-desc').textContent = loc.description;
+
+            const ul = document.getElementById('info-highlights');
+            ul.innerHTML = loc.highlights.map(item => `
+                <li class="flex items-start gap-2">
+                    <span class="text-amber-500 font-bold mt-0.5">✦</span>
+                    <span>${item}</span>
+                </li>
+            `).join('');
+
+            card.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                card.classList.remove('translate-y-4', 'opacity-0');
+            });
+
+            // 語音導覽播報
+            if (isTTSOn) {
+                speakText(`${loc.name}。${loc.description}`);
+            }
+        }
+
+        function closeInfoCard() {
+            const card = document.getElementById('info-card');
+            card.classList.add('translate-y-4', 'opacity-0');
+            setTimeout(() => {
+                card.classList.add('hidden');
+            }, 250);
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+            }
+        }
+
+        // 重設為全景俯瞰視角
+        function resetCamera() {
+            desiredLookAt.set(0, 2, 4);
+            desiredSpherical = { radius: 62, theta: 0.22, phi: 0.90 };
+            closeInfoCard();
+        }
+
+        // 特寫南邊校慶充氣拱門大門
+        function focusGate() {
+            selectLocation('south_gate');
+        }
+
+        // ==========================================
+        // 5. 語音合成導覽 (Web Speech API)
+        // ==========================================
+        function toggleTTS() {
+            isTTSOn = !isTTSOn;
+            const icon = document.getElementById('tts-icon');
+            const text = document.getElementById('tts-text');
+            if (isTTSOn) {
+                icon.textContent = '🔊';
+                text.textContent = '語音導覽：開';
+                speakText('語音導覽已開啟');
+            } else {
+                icon.textContent = '🔇';
+                text.textContent = '語音導覽：關';
+                if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            }
+        }
+
+        function speakCurrentLocation() {
+            if (currentSelectedLoc) {
+                speakText(`${currentSelectedLoc.name}。${currentSelectedLoc.description}`);
+            }
+        }
+
+        function speakText(text) {
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'zh-TW';
+            utterance.rate = 1.05;
+            utterance.pitch = 1.05;
+            window.speechSynthesis.speak(utterance);
+        }
+
+        // ==========================================
+        // 6. 校慶服務台智慧問答系統
+        // ==========================================
+        function toggleChat() {
+            const chatWin = document.getElementById('chat-window');
+            chatWin.classList.toggle('hidden');
+        }
+
+        function openChatWithTopic() {
+            const chatWin = document.getElementById('chat-window');
+            chatWin.classList.remove('hidden');
+            if (currentSelectedLoc) {
+                askQuickQuestion(`我想了解「${currentSelectedLoc.name.split('：')[0]}」的相關資訊`);
+            }
+        }
+
+        function askQuickQuestion(q) {
+            appendChatMessage(q, 'user');
+            setTimeout(() => {
+                const reply = generateCampusReply(q);
+                appendChatMessage(reply, 'bot');
+                if (isTTSOn) speakText(reply.replace(/<[^>]*>/g, ''));
+            }, 350);
+        }
+
+        function handleChatSubmit(e) {
+            e.preventDefault();
+            const input = document.getElementById('chat-input');
+            const q = input.value.trim();
+            if (!q) return;
+            input.value = '';
+            askQuickQuestion(q);
+        }
+
+        function appendChatMessage(htmlText, sender) {
+            const box = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            if (sender === 'user') {
+                div.className = 'bg-amber-500 text-white p-2.5 rounded-2xl rounded-tr-none ml-auto max-w-[85%] shadow-sm';
+            } else {
+                div.className = 'bg-white border border-slate-200 text-slate-700 p-2.5 rounded-2xl rounded-tl-none mr-auto max-w-[90%] shadow-sm';
+            }
+            div.innerHTML = htmlText;
+            box.appendChild(div);
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function generateCampusReply(query) {
+            const q = query.toLowerCase();
+            if (q.includes('大隊接力') || q.includes('跑道') || q.includes('賽跑') || q.includes('決賽') || q.includes('娃娃')) {
+                return '🏃 <strong>紅色 PU 跑道賽程時間表：</strong><br>• 09:15-09:25 分組賽跑(幼稚班)<br>• 09:25-09:40 分組賽跑(一年級)<br>• 10:00-10:20 2×100m決賽(五六) / 10:20-10:40 60/100m決賽(三四五)<br>• 10:40-11:00 200m決賽(六) / 11:00-11:20 娃娃接力(二)<br>• <strong>下午大隊接力：</strong>13:00(三年級)、13:25(四年級)、13:50(五年級)、14:15(六年級)，14:40 親師生聯誼賽！';
+            }
+            if (q.includes('家長') && (q.includes('趣味') || q.includes('競賽') || q.includes('背傳'))) {
+                return '🤝 <strong>家長會趣味競賽：</strong><br>比賽項目為<strong>「背傳接球」</strong>，將於 <strong>10:00-10:20</strong> 在<strong>中央球場</strong>熱鬧登場，歡迎家長們踴躍下場同樂！';
+            }
+            if (q.includes('停車') || q.includes('進校') || q.includes('7:40') || q.includes('8:00') || q.includes('禹帝宮')) {
+                return '🛵 <strong>校慶進校與停車規定：</strong><br>• <strong>07:40 以前：</strong>不開放汽車及一般機車入校，早到家長可將機車停放於「<strong>禹帝宮廟前廣場</strong>」再步行入校（協助班級搬運大型物資請先向導師申請臨時通行證）。<br>• <strong>08:00 以後：</strong>開放家長騎乘機車入校，依現場指引停放至指定區域。';
+            }
+            if (q.includes('二手') || q.includes('校服') || q.includes('請假') || q.includes('物資') || q.includes('守衛') || q.includes('警衛')) {
+                return '👕 <strong>警衛室服務與二手校服交換：</strong><br>• <strong>二手校服交換：</strong>校慶當天於<strong>守衛室旁</strong>備有二手校服供家長免費換取。<br>• <strong>物資轉交：</strong>僅運送飲料或轉交物品，可直接放警衛室並註明班級姓名。<br>• <strong>提前請假：</strong>務必填寫請假單並由導師簽章，交警衛室後方可離校。';
+            }
+            if (q.includes('典禮') || q.includes('程序') || q.includes('表演') || q.includes('武術') || q.includes('熱舞')) {
+                return '🎺 <strong>開幕典禮與表演時間（07:50-09:00）：</strong><br>• 07:50 運動員進場 / 08:00 戰鼓開場 / 08:05 唱國歌升會旗<br>• 08:10 何麗玉校長致詞 / 08:15 王啟倫家長會長致詞 / 08:22 頒獎 / 08:30 運動員宣誓<br>• <strong>精彩表演：</strong>08:40 鹽行國中武術隊、08:45 三村武術隊、08:50 二年級熱舞、08:55 幼兒園律動！';
+            }
+            if (q.includes('保健') || q.includes('司令台') || q.includes('南棟') || q.includes('國旗') || q.includes('穿堂') || q.includes('校長') || q.includes('廁所')) {
+                return '🏛️ <strong>南棟大樓（4層樓）：</strong><br>1F 中央挑高穿堂前方為<strong>「司令台」</strong>（何麗玉校長、王啟倫會長與貴賓蒞臨），<strong>面向司令台 1F 左邊</strong>設有<strong>「保健室」</strong>與最左側<strong>「女廁」</strong>，<strong>1F 最右邊</strong>設有<strong>「男廁」</strong>，保健室前方設有國旗升旗台，2F～4F 為各班教室！';
+            }
+            if (q.includes('路') || q.includes('街') || q.includes('鹽行') || q.includes('仁愛')) {
+                return '🛣️ <strong>校園周邊道路：</strong><br>南邊大門外緊鄰<strong>「鹽行路」</strong>（設有綠白交替南北向斑馬線），右邊（東側）圍牆外則是<strong>「仁愛街」</strong>！';
+            }
+            if (q.includes('風雨球場') || q.includes('視聽') || q.includes('西棟') || q.includes('拔河')) {
+                return '🏀 <strong>西棟大樓（5層樓）：</strong><br>1F 挑高<strong>風雨球場</strong>上午舉辦趣味競賽（09:15 三年級羽拍頂球、09:25 四年級競速高爾夫、09:40 幼班夾糖果、10:00 一年級夾糖果），場內也有兩組各 7 人學生正熱血進行拔河比賽；2F～4F 為教室，5F 為視聽中心！';
+            }
+            if (q.includes('東棟') || q.includes('辦公室') || q.includes('處室') || q.includes('行政')) {
+                return '🚗 <strong>東棟大樓（行政及教學大樓・5層樓）：</strong><br>1F 為挑高室內停車場，2F 為<strong>校長室及大辦公室（包含教務、學務、輔導、總務…等）</strong>，3F～5F 為班級教室！';
+            }
+            if (q.includes('圖書館') || q.includes('幼稚園') || q.includes('北棟')) {
+                return '📚 <strong>北棟（2層樓）：</strong><br>左側 1F 為<strong>幼稚園</strong>（08:55 幼兒律動、09:15 幼班賽跑、09:40 幼班夾糖果），右側為<strong>圖書館</strong>（校慶美展與親子閱讀區）！';
+            }
+            return '🏅 歡迎參加 <strong>115年12月19日（六）08:00 三村國小校慶暨親子運動會</strong>！您可點擊上方<strong>「📅 完整賽程總覽」</strong>，或直接點選地圖上的<strong>「跑道」、「中央球場」、「風雨球場」、「司令台」、「守衛室」</strong>查看詳細活動時程喔！';
+        }
+
+        // ==========================================
+        // 6.5 完整賽程總覽 Modal 控制
+        // ==========================================
+        function openScheduleModal(defaultTab = 'ceremony') {
+            const modal = document.getElementById('schedule-modal');
+            modal.classList.remove('hidden');
+            switchScheduleTab(defaultTab);
+        }
+
+        function closeScheduleModal() {
+            document.getElementById('schedule-modal').classList.add('hidden');
+        }
+
+        function switchScheduleTab(tabName) {
+            ['ceremony', 'venues', 'traffic'].forEach(name => {
+                const btn = document.getElementById(`tab-btn-${name}`);
+                const content = document.getElementById(`tab-content-${name}`);
+                if (name === tabName) {
+                    btn.className = 'px-4 py-2.5 rounded-t-xl font-bold text-xs sm:text-sm bg-white text-red-600 border-t border-x border-slate-200 -mb-px transition';
+                    content.classList.remove('hidden');
+                } else {
+                    btn.className = 'px-4 py-2.5 rounded-t-xl font-bold text-xs sm:text-sm text-slate-600 hover:text-slate-900 transition';
+                    content.classList.add('hidden');
+                }
+            });
+        }
+
+        // ==========================================
+        // 7. 滑鼠與觸控視角控制 + Raycaster 點擊偵測
+        // ==========================================
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        function setupControls(domElement) {
+            // 滑鼠按下
+            domElement.addEventListener('mousedown', (e) => {
+                isDragging = true;
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+                dragStartPos = { x: e.clientX, y: e.clientY };
+            });
+
+            // 滑鼠移動（旋轉視角）
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const deltaX = e.clientX - previousMousePosition.x;
+                const deltaY = e.clientY - previousMousePosition.y;
+
+                desiredSpherical.theta -= deltaX * 0.006;
+                desiredSpherical.phi -= deltaY * 0.006;
+                desiredSpherical.phi = Math.max(0.25, Math.min(Math.PI / 2 - 0.06, desiredSpherical.phi));
+
+                previousMousePosition = { x: e.clientX, y: e.clientY };
+            });
+
+            // 滑鼠放開（若位移極小則判定為點擊建築）
+            window.addEventListener('mouseup', (e) => {
+                if (!isDragging) return;
+                isDragging = false;
+                const moveDist = Math.hypot(e.clientX - dragStartPos.x, e.clientY - dragStartPos.y);
+                if (moveDist < 6 && e.target === domElement) {
+                    handleCanvasClick(e.clientX, e.clientY);
+                }
+            });
+
+            // 滾輪縮放
+            domElement.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                desiredSpherical.radius += e.deltaY * 0.03;
+                desiredSpherical.radius = Math.max(18, Math.min(95, desiredSpherical.radius));
+            }, { passive: false });
+
+            // 觸控支援（單指旋轉、雙指縮放、點擊建築）
+            domElement.addEventListener('touchstart', (e) => {
+                if (e.touches.length === 1) {
+                    isDragging = true;
+                    previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                    dragStartPos = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                } else if (e.touches.length === 2) {
+                    isDragging = false;
+                    initialPinchDistance = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                }
+            }, { passive: false });
+
+            domElement.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                if (e.touches.length === 1 && isDragging) {
+                    const deltaX = e.touches[0].clientX - previousMousePosition.x;
+                    const deltaY = e.touches[0].clientY - previousMousePosition.y;
+
+                    desiredSpherical.theta -= deltaX * 0.007;
+                    desiredSpherical.phi -= deltaY * 0.007;
+                    desiredSpherical.phi = Math.max(0.25, Math.min(Math.PI / 2 - 0.06, desiredSpherical.phi));
+
+                    previousMousePosition = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+                } else if (e.touches.length === 2 && initialPinchDistance) {
+                    const currentDist = Math.hypot(
+                        e.touches[0].clientX - e.touches[1].clientX,
+                        e.touches[0].clientY - e.touches[1].clientY
+                    );
+                    const diff = initialPinchDistance - currentDist;
+                    desiredSpherical.radius += diff * 0.08;
+                    desiredSpherical.radius = Math.max(18, Math.min(95, desiredSpherical.radius));
+                    initialPinchDistance = currentDist;
+                }
+            }, { passive: false });
+
+            domElement.addEventListener('touchend', (e) => {
+                if (isDragging && e.changedTouches.length > 0) {
+                    const touch = e.changedTouches[0];
+                    const moveDist = Math.hypot(touch.clientX - dragStartPos.x, touch.clientY - dragStartPos.y);
+                    if (moveDist < 8) {
+                        handleCanvasClick(touch.clientX, touch.clientY);
+                    }
+                }
+                isDragging = false;
+                initialPinchDistance = null;
+            });
+        }
+
+        function handleCanvasClick(clientX, clientY) {
+            mouse.x = (clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(clientY / window.innerHeight) * 2 + 1;
+
+            raycaster.setFromCamera(mouse, camera);
+            const intersects = raycaster.intersectObjects(buildingMeshes, true);
+
+            if (intersects.length > 0) {
+                let obj = intersects[0].object;
+                while (obj && !obj.userData?.locationId) {
+                    obj = obj.parent;
+                }
+                if (obj && obj.userData?.locationId) {
+                    selectLocation(obj.userData.locationId);
+                }
+            }
+        }
+
+        function updateCameraPosition() {
+            const x = targetLookAt.x + spherical.radius * Math.sin(spherical.phi) * Math.sin(spherical.theta);
+            const y = targetLookAt.y + spherical.radius * Math.cos(spherical.phi);
+            const z = targetLookAt.z + spherical.radius * Math.sin(spherical.phi) * Math.cos(spherical.theta);
+            camera.position.set(x, y, z);
+            camera.lookAt(targetLookAt);
+        }
+
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            camera.aspect = w / h;
+            // 針對手機直向窄螢幕微調 FOV，讓整座校園完整入鏡不被左右裁切
+            camera.fov = w < 640 ? 54 : (w < 1024 ? 48 : 45);
+            camera.updateProjectionMatrix();
+            renderer.setSize(w, h);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        }
+
+        // ==========================================
+        // 8. 動畫主迴圈與 3D 標籤投影更新
+        // ==========================================
+        const clock = new THREE.Clock();
+
+        function updateLabelsProjection() {
+            const w = window.innerWidth;
+            const h = window.innerHeight;
+            CAMPUS_LOCATIONS.forEach(loc => {
+                const el = labelElements[loc.id];
+                if (!el) return;
+
+                const pos = new THREE.Vector3(loc.position.x, loc.position.y + 3.4, loc.position.z);
+                pos.project(camera);
+
+                // 若在攝影機後方則隱藏
+                if (pos.z > 1) {
+                    el.style.display = 'none';
+                    return;
+                }
+
+                let x = (pos.x * 0.5 + 0.5) * w;
+                let y = (-(pos.y * 0.5) + 0.5) * h;
+
+                // 防止標籤貼近手機/平板螢幕邊緣被裁切
+                x = Math.max(58, Math.min(w - 58, x));
+                y = Math.max(88, Math.min(h - 90, y));
+
+                el.style.display = 'block';
+                el.style.left = `${x}px`;
+                el.style.top = `${y}px`;
+            });
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const elapsed = clock.getElapsedTime();
+            const delta = Math.min(clock.getDelta(), 0.05);
+
+            // 平滑插值攝影機位置與視角
+            spherical.radius += (desiredSpherical.radius - spherical.radius) * 0.1;
+            spherical.theta += (desiredSpherical.theta - spherical.theta) * 0.1;
+            spherical.phi += (desiredSpherical.phi - spherical.phi) * 0.1;
+            targetLookAt.lerp(desiredLookAt, 0.1);
+            updateCameraPosition();
+
+            // 雲朵緩慢飄動
+            clouds.forEach((cloud, idx) => {
+                cloud.position.x += 0.015 + idx * 0.002;
+                if (cloud.position.x > 60) cloud.position.x = -60;
+            });
+
+            // 校慶氣球上下輕盈漂浮
+            balloons.forEach(b => {
+                b.mesh.position.y = b.baseY + Math.sin(elapsed * 2.2 + b.phase) * 0.25;
+            });
+
+            // 西棟 1F 風雨操場 7v7 拔河隊伍來回拉鋸動態
+            if (tugOfWarGroup) {
+                tugOfWarGroup.position.z = -2 + Math.sin(elapsed * 2.6) * 0.55;
+            }
+
+            // 3D 無敵星星地標提示上下浮動與自轉閃耀
+            landmarkPins.forEach(pin => {
+                pin.group.position.y = pin.baseY + Math.sin(elapsed * 2.8 + pin.phase) * 0.32;
+                pin.star.rotation.y = elapsed * 1.8 + pin.phase;
+                const pulse = 1 + Math.sin(elapsed * 3.8 + pin.phase) * 0.18;
+                pin.ring.scale.set(pulse, pulse, 1);
+            });
+
+            // 風雨操場兩組 7 人拔河拉鋸動態
+            tugGroups.forEach(tug => {
+                tug.assembly.position.z = Math.sin(elapsed * 3.2 + tug.phase) * 0.38;
+                tug.assembly.rotation.x = Math.sin(elapsed * 6.4 + tug.phase) * 0.03;
+            });
+
+            // 小小運動員動態奔跑與加油跳躍動畫
+            athletes.forEach(a => {
+                if (a.runTrack) {
+                    a.angle += delta * 0.45;
+                    const nx = Math.cos(a.angle) * a.rx;
+                    const nz = -2 + Math.sin(a.angle) * a.rz;
+                    const nextX = Math.cos(a.angle + 0.05) * a.rx;
+                    const nextZ = -2 + Math.sin(a.angle + 0.05) * a.rz;
+
+                    a.group.position.set(nx, a.baseY + Math.abs(Math.sin(elapsed * a.speed + a.phase)) * 0.12, nz);
+                    a.group.lookAt(nextX, a.group.position.y, nextZ);
+
+                    // 雙腿與雙臂擺動
+                    const swing = Math.sin(elapsed * a.speed + a.phase) * 0.6;
+                    a.leftLeg.rotation.x = swing;
+                    a.rightLeg.rotation.x = -swing;
+                    a.leftArm.rotation.x = -swing;
+                    a.rightArm.rotation.x = swing;
+                } else {
+                    // 原地歡呼跳躍
+                    a.group.position.y = a.baseY + Math.abs(Math.sin(elapsed * a.speed + a.phase)) * 0.18;
+                    if (a.isCheering) {
+                        a.leftArm.rotation.z = 0.5 + Math.sin(elapsed * 6 + a.phase) * 0.25;
+                        a.rightArm.rotation.z = -0.5 - Math.sin(elapsed * 6 + a.phase) * 0.25;
+                    }
+                }
+            });
+
+            updateLabelsProjection();
+            renderer.render(scene, camera);
+        }
+
+        // 啟動 3D 校園場景
+        window.onload = function () {
+            init3D();
+            onWindowResize();
+            animate();
+        };
+    </script>
+</body>
+</html>
