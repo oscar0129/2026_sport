@@ -1013,20 +1013,24 @@
             midBody.receiveShadow = true;
             group.add(midBody);
 
-            // 2F~4F 教室窗戶與走廊遮陽板
+            // 2F~4F 教室窗戶與走廊遮陽板（東、西兩側立面都有窗戶）
             const windowMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
             const frameMat = new THREE.MeshLambertMaterial({ color: 0x93c5fd });
+            const winGeo = new THREE.BoxGeometry(0.2, 1.25, 2.8);
+            const ledgeGeo = new THREE.BoxGeometry(0.7, 0.22, bDepth + 0.2);
             for (let f = 0; f < 3; f++) {
                 const fy = 4.2 + 1.2 + f * 2.4;
-                const ledge = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, bDepth + 0.2), frameMat);
-                ledge.position.set(bx + bWidth / 2 + 0.2, fy - 0.85, bz);
-                group.add(ledge);
+                [-1, 1].forEach(side => {
+                    const ledge = new THREE.Mesh(ledgeGeo, frameMat);
+                    ledge.position.set(bx + side * (bWidth / 2 + 0.2), fy - 0.85, bz);
+                    group.add(ledge);
 
-                for (let z = bz - 11; z <= bz + 11; z += 4.4) {
-                    const win = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.25, 2.8), windowMat);
-                    win.position.set(bx + bWidth / 2 + 0.05, fy, z);
-                    group.add(win);
-                }
+                    for (let z = bz - 11; z <= bz + 11; z += 4.4) {
+                        const win = new THREE.Mesh(winGeo, windowMat);
+                        win.position.set(bx + side * (bWidth / 2 + 0.05), fy, z);
+                        group.add(win);
+                    }
+                });
             }
 
             // ★ 5F：視聽中心 (頂層特色造型，深藍灰玻璃與挑高視聽廳，y = 11.4 到 14.2) ★
@@ -1038,13 +1042,14 @@
             floor5Body.castShadow = true;
             group.add(floor5Body);
 
-            // 5F 視聽中心全景落地窗
-            const avGlass = new THREE.Mesh(
-                new THREE.BoxGeometry(0.25, 1.5, bDepth - 3),
-                new THREE.MeshLambertMaterial({ color: 0x7dd3fc })
-            );
-            avGlass.position.set(bx + bWidth / 2 + 0.2, 12.8, bz);
-            group.add(avGlass);
+            // 5F 視聽中心全景落地窗（東、西兩側）
+            const avGlassGeo = new THREE.BoxGeometry(0.25, 1.5, bDepth - 3);
+            const avGlassMat = new THREE.MeshLambertMaterial({ color: 0x7dd3fc });
+            [-1, 1].forEach(side => {
+                const avGlass = new THREE.Mesh(avGlassGeo, avGlassMat);
+                avGlass.position.set(bx + side * (bWidth / 2 + 0.2), 12.8, bz);
+                group.add(avGlass);
+            });
 
             // 屋頂女兒牆
             const roofTop = new THREE.Mesh(
@@ -1139,14 +1144,15 @@
             floor2Office.castShadow = true;
             group.add(floor2Office);
 
-            // 2F 辦公室大片玻璃窗
+            // 2F 辦公室大片玻璃窗（東、西兩側）
+            const officeWinGeo = new THREE.BoxGeometry(0.2, 1.4, 3.0);
+            const officeWinMat = new THREE.MeshLambertMaterial({ color: 0x10b981 });
             for (let z = bz - 9; z <= bz + 9; z += 4.5) {
-                const win = new THREE.Mesh(
-                    new THREE.BoxGeometry(0.2, 1.4, 3.0),
-                    new THREE.MeshLambertMaterial({ color: 0x10b981 })
-                );
-                win.position.set(bx - bWidth / 2 - 0.12, 4.5, z);
-                group.add(win);
+                [-1, 1].forEach(side => {
+                    const win = new THREE.Mesh(officeWinGeo, officeWinMat);
+                    win.position.set(bx + side * (bWidth / 2 + 0.12), 4.5, z);
+                    group.add(win);
+                });
             }
 
             // ★ 3F ~ 5F：班級教室 (3層樓高度，y = 5.8 到 13.0) ★
@@ -1158,20 +1164,24 @@
             upperClassrooms.castShadow = true;
             group.add(upperClassrooms);
 
-            // 3F~5F 教室窗戶與遮陽板
+            // 3F~5F 教室窗戶與遮陽板（東、西兩側立面都有窗戶）
             const cWinMat = new THREE.MeshLambertMaterial({ color: 0x6ee7b7 });
             const cLedgeMat = new THREE.MeshLambertMaterial({ color: 0x34d399 });
+            const cWinGeo = new THREE.BoxGeometry(0.2, 1.25, 2.8);
+            const cLedgeGeo = new THREE.BoxGeometry(0.7, 0.22, bDepth + 0.2);
             for (let f = 0; f < 3; f++) {
                 const fy = 5.8 + 1.2 + f * 2.4;
-                const ledge = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.22, bDepth + 0.2), cLedgeMat);
-                ledge.position.set(bx - bWidth / 2 - 0.2, fy - 0.85, bz);
-                group.add(ledge);
+                [-1, 1].forEach(side => {
+                    const ledge = new THREE.Mesh(cLedgeGeo, cLedgeMat);
+                    ledge.position.set(bx + side * (bWidth / 2 + 0.2), fy - 0.85, bz);
+                    group.add(ledge);
 
-                for (let z = bz - 9; z <= bz + 9; z += 4.5) {
-                    const win = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.25, 2.8), cWinMat);
-                    win.position.set(bx - bWidth / 2 - 0.05, fy, z);
-                    group.add(win);
-                }
+                    for (let z = bz - 9; z <= bz + 9; z += 4.5) {
+                        const win = new THREE.Mesh(cWinGeo, cWinMat);
+                        win.position.set(bx + side * (bWidth / 2 + 0.05), fy, z);
+                        group.add(win);
+                    }
+                });
             }
 
             // 翠綠色屋簷
