@@ -1554,93 +1554,106 @@
             flagCanton.position.set(flagX - 0.45, 6.8, flagZ);
             group.add(flagCanton);
 
-            // ★ 1F 左邊 (x = 7.8)：保健室 + 教室 ★
-            const hcX = 7.8;
-            const healthCenter = new THREE.Mesh(
-                new THREE.BoxGeometry(4.2, 2.3, 0.3),
-                new THREE.MeshLambertMaterial({ color: 0xffffff })
-            );
-            healthCenter.position.set(hcX, 1.2, sz - depth / 2 - 0.05);
-            group.add(healthCenter);
-
-            // 保健室紅十字標誌
-            const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.0, 0.35), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-            crossV.position.set(hcX, 1.4, sz - depth / 2 - 0.1);
-            group.add(crossV);
-            const crossH = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.35, 0.35), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
-            crossH.position.set(hcX, 1.4, sz - depth / 2 - 0.1);
-            group.add(crossH);
-
-            const hcSignTex = createBuildingSignTexture('1F 保健室', '#ef4444', '#ffffff');
-            const hcSign = new THREE.Mesh(
-                new THREE.BoxGeometry(3.0, 0.7, 0.25),
-                new THREE.MeshLambertMaterial({ map: hcSignTex })
-            );
-            hcSign.position.set(hcX, 2.55, sz - depth / 2 - 0.15);
-            group.add(hcSign);
-
-            // ★ 1F 最左邊（靠近保健室側，x = 12.6）：女廁 ★
-            const femaleWcX = 12.6;
-            const femaleWcWall = new THREE.Mesh(
-                new THREE.BoxGeometry(3.6, 2.4, 0.3),
-                new THREE.MeshLambertMaterial({ color: 0xfce7f3 })
-            );
-            femaleWcWall.position.set(femaleWcX, 1.2, sz - depth / 2 - 0.05);
-            group.add(femaleWcWall);
-
-            const femaleWcSignTex = createBuildingSignTexture('🚺 1F 女廁', '#db2777', '#ffffff');
-            const femaleWcSign = new THREE.Mesh(
-                new THREE.BoxGeometry(3.1, 0.7, 0.25),
-                new THREE.MeshLambertMaterial({ map: femaleWcSignTex })
-            );
-            femaleWcSign.position.set(femaleWcX, 2.55, sz - depth / 2 - 0.15);
-            group.add(femaleWcSign);
-
-            // ★ 1F 最右邊（另外一邊，x = -12.6）：男廁 ★
-            const maleWcX = -12.6;
+            // ★ 1F 北面（面向操場）：保健室與男女廁所看板（縮小並安置於窗與窗之間，讓左右翼各 4 扇窗） ★
+            // 左翼：男廁（位於第一、第二扇窗之間）
+            const maleWcX = -11.78;
             const maleWcWall = new THREE.Mesh(
-                new THREE.BoxGeometry(3.6, 2.4, 0.3),
+                new THREE.BoxGeometry(1.7, 2.2, 0.3),
                 new THREE.MeshLambertMaterial({ color: 0xe0f2fe })
             );
-            maleWcWall.position.set(maleWcX, 1.2, sz - depth / 2 - 0.05);
+            maleWcWall.position.set(maleWcX, 1.15, sz - depth / 2 - 0.05);
             group.add(maleWcWall);
 
             const maleWcSignTex = createBuildingSignTexture('🚹 1F 男廁', '#0284c7', '#ffffff');
             const maleWcSign = new THREE.Mesh(
-                new THREE.BoxGeometry(3.1, 0.7, 0.25),
+                new THREE.BoxGeometry(1.55, 0.5, 0.25),
                 new THREE.MeshLambertMaterial({ map: maleWcSignTex })
             );
-            maleWcSign.position.set(maleWcX, 2.55, sz - depth / 2 - 0.15);
+            maleWcSign.position.set(maleWcX, 2.5, sz - depth / 2 - 0.15);
             group.add(maleWcSign);
 
-            // ★ 1F 左右兩翼：前（北側面向操場）與後（南側面向大門）都有窗戶 ★
+            // 右翼：保健室（第二、第三扇窗之間）
+            const hcX = 6.56;
+            const healthCenter = new THREE.Mesh(
+                new THREE.BoxGeometry(1.55, 2.2, 0.3),
+                new THREE.MeshLambertMaterial({ color: 0xffffff })
+            );
+            healthCenter.position.set(hcX, 1.15, sz - depth / 2 - 0.05);
+            group.add(healthCenter);
+
+            // 保健室紅十字標誌（縮小）
+            const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.58, 0.12), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+            crossV.position.set(hcX, 1.3, sz - depth / 2 - 0.12);
+            group.add(crossV);
+            const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.16, 0.12), new THREE.MeshBasicMaterial({ color: 0xef4444 }));
+            crossH.position.set(hcX, 1.3, sz - depth / 2 - 0.12);
+            group.add(crossH);
+
+            const hcSignTex = createBuildingSignTexture('1F 保健室', '#ef4444', '#ffffff');
+            const hcSign = new THREE.Mesh(
+                new THREE.BoxGeometry(1.45, 0.5, 0.25),
+                new THREE.MeshLambertMaterial({ map: hcSignTex })
+            );
+            hcSign.position.set(hcX, 2.5, sz - depth / 2 - 0.15);
+            group.add(hcSign);
+
+            // 右翼：女廁（第三、第四扇窗之間）
+            const femaleWcX = 12.25;
+            const femaleWcWall = new THREE.Mesh(
+                new THREE.BoxGeometry(1.55, 2.2, 0.3),
+                new THREE.MeshLambertMaterial({ color: 0xfce7f3 })
+            );
+            femaleWcWall.position.set(femaleWcX, 1.15, sz - depth / 2 - 0.05);
+            group.add(femaleWcWall);
+
+            const femaleWcSignTex = createBuildingSignTexture('🚺 1F 女廁', '#db2777', '#ffffff');
+            const femaleWcSign = new THREE.Mesh(
+                new THREE.BoxGeometry(1.45, 0.5, 0.25),
+                new THREE.MeshLambertMaterial({ map: femaleWcSignTex })
+            );
+            femaleWcSign.position.set(femaleWcX, 2.5, sz - depth / 2 - 0.15);
+            group.add(femaleWcSign);
+
+            // ★ 1F 左右兩翼：前（北側面向操場）與後（南側面向大門）各有 4 扇窗戶 ★
             const wingWinMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
             const wingSillMat = new THREE.MeshLambertMaterial({ color: 0xfdba74 });
-            const wingWinGeo = new THREE.BoxGeometry(2.4, 1.35, 0.2);
-            const wingWinGeoNarrow = new THREE.BoxGeometry(1.5, 1.35, 0.2);
-            const wingSillGeo = new THREE.BoxGeometry(2.7, 0.18, 0.45);
-            const wingSillGeoNarrow = new THREE.BoxGeometry(1.8, 0.18, 0.45);
+            const wingWinGeoS = new THREE.BoxGeometry(2.4, 1.35, 0.2);  // 南面
+            const wingWinGeoNL = new THREE.BoxGeometry(2.0, 1.35, 0.2); // 北面左翼
+            const wingWinGeoNR = new THREE.BoxGeometry(1.8, 1.35, 0.2); // 北面右翼
+            const wingSillGeoS = new THREE.BoxGeometry(2.7, 0.18, 0.45);
+            const wingSillGeoNL = new THREE.BoxGeometry(2.3, 0.18, 0.45);
+            const wingSillGeoNR = new THREE.BoxGeometry(2.1, 0.18, 0.45);
             const wingWinY = 1.78;
 
-            // 後側（南面，面向大門）左右翼各三扇窗
-            [-12.7, -9.4, -6.1, 6.1, 9.4, 12.7].forEach(x => {
-                const win = new THREE.Mesh(wingWinGeo, wingWinMat);
+            // 後側（南面，面向大門）：左右翼各 4 扇，等距排列
+            [-13.48, -10.76, -8.04, -5.32, 5.32, 8.04, 10.76, 13.48].forEach(x => {
+                const win = new THREE.Mesh(wingWinGeoS, wingWinMat);
                 win.position.set(x, wingWinY, sz + depth / 2 + 0.05);
                 group.add(win);
 
-                const sill = new THREE.Mesh(wingSillGeo, wingSillMat);
+                const sill = new THREE.Mesh(wingSillGeoS, wingSillMat);
                 sill.position.set(x, wingWinY - 0.75, sz + depth / 2 + 0.16);
                 group.add(sill);
             });
 
-            // 前側（北面，面向操場）：避開司令台與保健室/廁所看板，設置於空牆面
-            [-8.6, -5.3, 4.75].forEach(x => {
-                const isNarrow = x > 0;
-                const win = new THREE.Mesh(isNarrow ? wingWinGeoNarrow : wingWinGeo, wingWinMat);
+            // 前側（北面，面向操場）：左翼 4 扇（男廁看板位於第 1、2 扇窗之間）
+            [-14.0, -9.55, -7.17, -4.8].forEach(x => {
+                const win = new THREE.Mesh(wingWinGeoNL, wingWinMat);
                 win.position.set(x, wingWinY, sz - depth / 2 - 0.05);
                 group.add(win);
 
-                const sill = new THREE.Mesh(isNarrow ? wingSillGeoNarrow : wingSillGeo, wingSillMat);
+                const sill = new THREE.Mesh(wingSillGeoNL, wingSillMat);
+                sill.position.set(x, wingWinY - 0.75, sz - depth / 2 - 0.16);
+                group.add(sill);
+            });
+
+            // 前側（北面，面向操場）：右翼 4 扇（保健室、女廁看板位於窗與窗之間）
+            [4.7, 8.41, 10.39, 14.1].forEach(x => {
+                const win = new THREE.Mesh(wingWinGeoNR, wingWinMat);
+                win.position.set(x, wingWinY, sz - depth / 2 - 0.05);
+                group.add(win);
+
+                const sill = new THREE.Mesh(wingSillGeoNR, wingSillMat);
                 sill.position.set(x, wingWinY - 0.75, sz - depth / 2 - 0.16);
                 group.add(sill);
             });
@@ -1656,12 +1669,15 @@
                 ledgeN.position.set(0, fy - 0.85, sz - depth / 2 - 0.2);
                 group.add(ledgeN);
 
-                for (let x = -12.5; x <= 12.5; x += 4.15) {
-                    const winN = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.2, 0.2), winMat);
+                // 每層前後各 9 扇窗（x = -12.4 ~ 12.4，間距 3.1）
+                const winGeo2F = new THREE.BoxGeometry(2.4, 1.2, 0.2);
+                for (let i = 0; i < 9; i++) {
+                    const x = -12.4 + i * 3.1;
+                    const winN = new THREE.Mesh(winGeo2F, winMat);
                     winN.position.set(x, fy, sz - depth / 2 - 0.05);
                     group.add(winN);
 
-                    const winS = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.2, 0.2), winMat);
+                    const winS = new THREE.Mesh(winGeo2F, winMat);
                     winS.position.set(x, fy, sz + depth / 2 + 0.05);
                     group.add(winS);
                 }
