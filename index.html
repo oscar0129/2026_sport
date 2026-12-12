@@ -1613,6 +1613,38 @@
             maleWcSign.position.set(maleWcX, 2.55, sz - depth / 2 - 0.15);
             group.add(maleWcSign);
 
+            // ★ 1F 左右兩翼：前（北側面向操場）與後（南側面向大門）都有窗戶 ★
+            const wingWinMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
+            const wingSillMat = new THREE.MeshLambertMaterial({ color: 0xfdba74 });
+            const wingWinGeo = new THREE.BoxGeometry(2.4, 1.35, 0.2);
+            const wingWinGeoNarrow = new THREE.BoxGeometry(1.5, 1.35, 0.2);
+            const wingSillGeo = new THREE.BoxGeometry(2.7, 0.18, 0.45);
+            const wingSillGeoNarrow = new THREE.BoxGeometry(1.8, 0.18, 0.45);
+            const wingWinY = 1.78;
+
+            // 後側（南面，面向大門）左右翼各三扇窗
+            [-12.7, -9.4, -6.1, 6.1, 9.4, 12.7].forEach(x => {
+                const win = new THREE.Mesh(wingWinGeo, wingWinMat);
+                win.position.set(x, wingWinY, sz + depth / 2 + 0.05);
+                group.add(win);
+
+                const sill = new THREE.Mesh(wingSillGeo, wingSillMat);
+                sill.position.set(x, wingWinY - 0.75, sz + depth / 2 + 0.16);
+                group.add(sill);
+            });
+
+            // 前側（北面，面向操場）：避開司令台與保健室/廁所看板，設置於空牆面
+            [-8.6, -5.3, 4.75].forEach(x => {
+                const isNarrow = x > 0;
+                const win = new THREE.Mesh(isNarrow ? wingWinGeoNarrow : wingWinGeo, wingWinMat);
+                win.position.set(x, wingWinY, sz - depth / 2 - 0.05);
+                group.add(win);
+
+                const sill = new THREE.Mesh(isNarrow ? wingSillGeoNarrow : wingSillGeo, wingSillMat);
+                sill.position.set(x, wingWinY - 0.75, sz - depth / 2 - 0.16);
+                group.add(sill);
+            });
+
             // ★ 2F ~ 4F：班級教室 (面向操場北側與南側皆有整齊窗戶) ★
             const winMat = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
             const ledgeMat = new THREE.MeshLambertMaterial({ color: 0xfdba74 });
