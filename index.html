@@ -3439,11 +3439,12 @@
             // 小小運動員動態奔跑與加油跳躍動畫
             athletes.forEach(a => {
                 if (a.runTrack) {
-                    a.angle += delta * 0.45;
+                    // 田徑場逆時針方向（俯視北在上）：角度遞減
+                    a.angle -= delta * 0.45;
                     const nx = Math.cos(a.angle) * a.rx;
                     const nz = -2 + Math.sin(a.angle) * a.rz;
-                    const nextX = Math.cos(a.angle + 0.05) * a.rx;
-                    const nextZ = -2 + Math.sin(a.angle + 0.05) * a.rz;
+                    const nextX = Math.cos(a.angle - 0.05) * a.rx;
+                    const nextZ = -2 + Math.sin(a.angle - 0.05) * a.rz;
 
                     a.group.position.set(nx, a.baseY + Math.abs(Math.sin(elapsed * a.speed + a.phase)) * 0.12, nz);
                     a.group.lookAt(nextX, a.group.position.y, nextZ);
