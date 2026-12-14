@@ -1101,25 +1101,70 @@
                 group.add(colE);
             }
 
-            // 停車場裡停放幾台可愛 3D 小汽車
-            const carColors = [0xef4444, 0xfacc15, 0x38bdf8, 0xffffff];
+            // 停車場裡停放幾台 3D 小汽車（修正造型與配色）
+            const carColors = [0x2563eb, 0xdc2626, 0xe2e8f0, 0x059669]; // 藍、紅、銀白、綠
             [-8.5, -2.8, 2.8, 8.5].forEach((offsetZ, idx) => {
                 const car = new THREE.Group();
-                const body = new THREE.Mesh(
-                    new THREE.BoxGeometry(3.2, 0.85, 1.7),
-                    new THREE.MeshLambertMaterial({ color: carColors[idx % carColors.length] })
-                );
-                body.position.y = 0.6;
-                car.add(body);
+                const color = carColors[idx % carColors.length];
 
-                const cabin = new THREE.Mesh(
-                    new THREE.BoxGeometry(1.8, 0.65, 1.45),
-                    new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
+                // 下車身
+                const carBody = new THREE.Mesh(
+                    new THREE.BoxGeometry(3.0, 0.7, 1.6),
+                    new THREE.MeshLambertMaterial({ color })
                 );
-                cabin.position.set(0.2, 1.25, 0);
+                carBody.position.y = 0.52;
+                carBody.castShadow = true;
+                car.add(carBody);
+
+                // 上車艙
+                const cabin = new THREE.Mesh(
+                    new THREE.BoxGeometry(1.5, 0.62, 1.32),
+                    new THREE.MeshLambertMaterial({ color: 0xdbeafe })
+                );
+                cabin.position.set(-0.1, 1.1, 0);
                 car.add(cabin);
 
-                car.position.set(bx, 0.1, bz + offsetZ);
+                // 車窗（深色玻璃）
+                const windowMat = new THREE.MeshLambertMaterial({ color: 0x93c5fd });
+                const frontWin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 1.12), windowMat);
+                frontWin.position.set(0.63, 1.1, 0);
+                car.add(frontWin);
+                const rearWin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 1.12), windowMat);
+                rearWin.position.set(-0.83, 1.1, 0);
+                car.add(rearWin);
+                const sideWinGeo = new THREE.BoxGeometry(1.1, 0.42, 0.06);
+                [-0.69, 0.69].forEach((sz) => {
+                    const sw = new THREE.Mesh(sideWinGeo, windowMat);
+                    sw.position.set(-0.1, 1.1, sz);
+                    car.add(sw);
+                });
+
+                // 車頭燈 / 尾燈
+                const headMat = new THREE.MeshLambertMaterial({ color: 0xfef08a });
+                const tailMat = new THREE.MeshLambertMaterial({ color: 0xf87171 });
+                [[1.53, 0.45, 0.52, headMat], [1.53, 0.45, -0.52, headMat], [-1.53, 0.45, 0.52, tailMat], [-1.53, 0.45, -0.52, tailMat]].forEach(([lx, ly, lz, mat]) => {
+                    const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 0.28), mat);
+                    lamp.position.set(lx, ly, lz);
+                    car.add(lamp);
+                });
+
+                // 輪胎與輪圈
+                const wheelGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.18, 12);
+                const wheelMat = new THREE.MeshLambertMaterial({ color: 0x1f2937 });
+                const hubGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.2, 10);
+                const hubMat = new THREE.MeshLambertMaterial({ color: 0xe5e7eb });
+                [[-0.95, 0.03, 0.86], [0.95, 0.03, 0.86], [-0.95, 0.03, -0.86], [0.95, 0.03, -0.86]].forEach(([wx, wy, wz]) => {
+                    const w = new THREE.Mesh(wheelGeo, wheelMat);
+                    w.rotation.x = Math.PI / 2;
+                    w.position.set(wx, wy, wz);
+                    car.add(w);
+                    const h = new THREE.Mesh(hubGeo, hubMat);
+                    h.rotation.x = Math.PI / 2;
+                    h.position.set(wx, wy, wz);
+                    car.add(h);
+                });
+
+                car.position.set(bx, 0.25, bz + offsetZ);
                 group.add(car);
             });
 
