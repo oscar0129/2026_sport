@@ -1220,13 +1220,23 @@
             body.receiveShadow = true;
             group.add(body);
 
-            // 維持原有的紫羅蘭色雙坡斜屋頂
+            // 4 根白色短柱：撐高屋頂
+            const colMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+            [[-9, nz - 2.8], [9, nz - 2.8], [-9, nz + 2.8], [9, nz + 2.8]].forEach(([cx, cz]) => {
+                const col = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 0.7), colMat);
+                col.position.set(cx, 6.85, cz); // 底=6.4 頂=7.3
+                col.castShadow = true;
+                col.receiveShadow = true;
+                group.add(col);
+            });
+
+            // 維持原有的紫羅蘭色雙坡斜屋頂（墊高）
             const roofGeo = new THREE.ConeGeometry(14.5, 3.0, 4);
             const roofMat = new THREE.MeshLambertMaterial({ color: 0x7c3aed });
             const roof = new THREE.Mesh(roofGeo, roofMat);
             roof.rotation.y = Math.PI / 4;
             roof.scale.set(1.35, 1, 0.65);
-            roof.position.set(0, 7.8, nz);
+            roof.position.set(0, 8.7, nz); // 由 7.8 墊高 0.9
             roof.castShadow = true;
             group.add(roof);
 
@@ -1274,6 +1284,55 @@
             libGlass.position.set(6.0, 2.7, nz + depth / 2 + 0.08);
             group.add(libGlass);
 
+            // 圖書館門（面向跑道左側）
+            const libDoor = new THREE.Mesh(
+                new THREE.BoxGeometry(1.6, 2.7, 0.18),
+                new THREE.MeshLambertMaterial({ color: 0x8b5a2b })
+            );
+            libDoor.position.set(2.8, 1.35, nz + depth / 2 + 0.22);
+            group.add(libDoor);
+            const libDoorWindow = new THREE.Mesh(
+                new THREE.BoxGeometry(1.0, 0.8, 0.2),
+                new THREE.MeshLambertMaterial({ color: 0xddd6fe })
+            );
+            libDoorWindow.position.set(2.8, 2.0, nz + depth / 2 + 0.24);
+            group.add(libDoorWindow);
+            const libDoorKnob = new THREE.Mesh(
+                new THREE.SphereGeometry(0.08, 10, 10),
+                new THREE.MeshLambertMaterial({ color: 0xfacc15 })
+            );
+            libDoorKnob.position.set(3.35, 1.2, nz + depth / 2 + 0.33);
+            group.add(libDoorKnob);
+
+            // 圖書館圓形窗戶（面向跑道右側）
+            const libRoundFrame = new THREE.Mesh(
+                new THREE.CylinderGeometry(1.15, 1.15, 0.2, 24),
+                new THREE.MeshLambertMaterial({ color: 0xffffff })
+            );
+            libRoundFrame.rotation.x = Math.PI / 2;
+            libRoundFrame.position.set(9.2, 3.2, nz + depth / 2 + 0.2);
+            group.add(libRoundFrame);
+            const libRoundWin = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.95, 0.95, 0.24, 24),
+                new THREE.MeshLambertMaterial({ color: 0xbae6fd })
+            );
+            libRoundWin.rotation.x = Math.PI / 2;
+            libRoundWin.position.set(9.2, 3.2, nz + depth / 2 + 0.22);
+            group.add(libRoundWin);
+            // 圓窗十字窗框
+            const libWinBarV = new THREE.Mesh(
+                new THREE.BoxGeometry(0.1, 1.9, 0.26),
+                new THREE.MeshLambertMaterial({ color: 0xffffff })
+            );
+            libWinBarV.position.set(9.2, 3.2, nz + depth / 2 + 0.24);
+            group.add(libWinBarV);
+            const libWinBarH = new THREE.Mesh(
+                new THREE.BoxGeometry(1.9, 0.1, 0.26),
+                new THREE.MeshLambertMaterial({ color: 0xffffff })
+            );
+            libWinBarH.position.set(9.2, 3.2, nz + depth / 2 + 0.24);
+            group.add(libWinBarH);
+
             // 圖書館門前立體書本造景
             const bookCover = new THREE.Mesh(
                 new THREE.BoxGeometry(2.4, 1.5, 0.4),
@@ -1300,12 +1359,12 @@
             northSign.position.set(0, 6.2, nz + depth / 2 + 0.2);
             group.add(northSign);
 
-            // 可點擊感應盒
+            // 可點擊感應盒（含墊高屋頂）
             const hitBox = new THREE.Mesh(
-                new THREE.BoxGeometry(totalW + 1, 9.5, depth + 2.5),
+                new THREE.BoxGeometry(totalW + 1, 10.5, depth + 2.5),
                 new THREE.MeshBasicMaterial({ visible: false })
             );
-            hitBox.position.set(0, 4.75, nz);
+            hitBox.position.set(0, 5.25, nz);
             hitBox.userData = { locationId: 'library' };
             group.add(hitBox);
 
