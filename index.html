@@ -121,21 +121,21 @@
     <canvas id="fx-canvas" class="fixed inset-0 pointer-events-none hidden" style="z-index: 15;"></canvas>
 
     <!-- 頂部標題與導覽列 (自適應手機 / 平板 / 電腦) -->
-    <header class="fixed top-0 left-0 right-0 z-20 p-2.5 sm:p-3.5 lg:p-4 flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-2 pointer-events-none">
+    <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 lg:p-4 flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-1.5 pointer-events-none">
         <!-- 學校徽章與標題 -->
-        <div class="glass-panel rounded-2xl px-3.5 py-2 sm:px-4 sm:py-2.5 shadow-lg flex items-center justify-between sm:justify-start gap-2.5 sm:gap-3 pointer-events-auto border-l-4 border-red-500">
-            <div class="flex items-center gap-2.5 min-w-0">
+        <div class="glass-panel rounded-2xl px-3 py-1.5 sm:px-3.5 sm:py-2 shadow-lg flex items-center justify-between sm:justify-start gap-2 sm:gap-2.5 pointer-events-auto border-l-4 border-red-500">
+            <div class="flex items-center gap-2 sm:gap-2.5 min-w-0">
                 <div class="w-9 h-9 sm:w-10 sm:h-10 shrink-0 rounded-xl bg-gradient-to-br from-red-500 to-amber-500 flex items-center justify-center text-white text-lg sm:text-xl shadow-inner font-black">
                     🏃
                 </div>
                 <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
-                        <h1 class="text-sm sm:text-base lg:text-lg font-black text-slate-800 tracking-wide truncate">115學年度 三村國小校慶暨親子運動會</h1>
-                        <span class="px-2 py-0.5 text-[10px] font-bold bg-orange-100 text-orange-600 rounded-full shrink-0">🔥 點跑者加速</span>
+                    <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        <h1 class="text-[15px] sm:text-lg lg:text-xl font-black text-slate-800 tracking-wide leading-tight truncate">115學年度 三村國小校慶暨親子運動會</h1>
+                        <span class="px-1.5 py-0.5 text-[10px] font-bold bg-orange-100 text-orange-600 rounded-full shrink-0">🔥 點跑者加速</span>
                     </div>
-                    <p class="text-[11px] sm:text-xs text-slate-500 truncate">單指拖曳旋轉・雙指/滾輪縮放・點擊建築查看賽程</p>
-                    <p class="text-[10px] sm:text-[11px] text-amber-700/90 mt-0.5 leading-snug">※ 賽程依原訂計畫建置，若遇天候或現場調整，以當日大會公告為準。</p>
-                    <button id="live-schedule-banner" onclick="openScheduleModal('venues')" class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[10px] sm:text-[11px] font-bold border border-slate-200 max-w-full hover:bg-amber-50 transition cursor-pointer text-left">
+                    <p class="text-[10px] sm:text-[11px] text-slate-500 truncate leading-tight mt-0.5">單指拖曳旋轉・雙指/滾輪縮放・點擊建築查看賽程</p>
+                    <p class="text-[10px] text-amber-700/90 leading-tight mt-0.5">※ 賽程依原訂計畫建置，若遇天候或現場調整，以當日大會公告為準。</p>
+                    <button id="live-schedule-banner" onclick="openScheduleModal('venues')" class="mt-1 inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] sm:text-[11px] font-bold border border-slate-200 max-w-full hover:bg-amber-50 transition cursor-pointer text-left">
                         <span id="live-schedule-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
                         <span id="live-schedule-text" class="truncate">正在載入賽程狀態…</span>
                     </button>
