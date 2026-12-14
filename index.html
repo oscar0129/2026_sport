@@ -1046,10 +1046,10 @@
             roofTop.position.set(bx, 14.45, bz);
             group.add(roofTop);
 
-            // 樓層功能標示招牌
+            // 樓層功能標示招牌（加長，避免字數多擠壓）
             const signTex = createBuildingSignTexture('西棟 1F風雨球場・5F視聽中心', '#1d4ed8', '#ffffff');
             const roofSign = new THREE.Mesh(
-                new THREE.BoxGeometry(0.4, 1.3, 11),
+                new THREE.BoxGeometry(0.4, 1.3, 15),
                 new THREE.MeshLambertMaterial({ map: signTex })
             );
             roofSign.position.set(bx + bWidth / 2 + 0.2, 15.3, bz);
@@ -1264,23 +1264,23 @@
             body.receiveShadow = true;
             group.add(body);
 
-            // 4 根白色短柱：撐高屋頂
+            // 4 根白色短柱：撐高屋頂（再挑高，避免遮住招牌）
             const colMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
             [[-9, nz - 2.8], [9, nz - 2.8], [-9, nz + 2.8], [9, nz + 2.8]].forEach(([cx, cz]) => {
-                const col = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 0.7), colMat);
-                col.position.set(cx, 6.85, cz); // 底=6.4 頂=7.3
+                const col = new THREE.Mesh(new THREE.BoxGeometry(0.7, 1.4, 0.7), colMat);
+                col.position.set(cx, 7.1, cz); // 底=6.4 頂=7.8
                 col.castShadow = true;
                 col.receiveShadow = true;
                 group.add(col);
             });
 
-            // 維持原有的紫羅蘭色雙坡斜屋頂（墊高）
+            // 維持原有的紫羅蘭色雙坡斜屋頂（再墊高）
             const roofGeo = new THREE.ConeGeometry(14.5, 3.0, 4);
             const roofMat = new THREE.MeshLambertMaterial({ color: 0x7c3aed });
             const roof = new THREE.Mesh(roofGeo, roofMat);
             roof.rotation.y = Math.PI / 4;
             roof.scale.set(1.35, 1, 0.65);
-            roof.position.set(0, 8.7, nz); // 由 7.8 墊高 0.9
+            roof.position.set(0, 9.2, nz); // 再墊高，讓前方招牌完整露出
             roof.castShadow = true;
             group.add(roof);
 
@@ -1405,10 +1405,10 @@
 
             // 可點擊感應盒（含墊高屋頂）
             const hitBox = new THREE.Mesh(
-                new THREE.BoxGeometry(totalW + 1, 10.5, depth + 2.5),
+                new THREE.BoxGeometry(totalW + 1, 11.2, depth + 2.5),
                 new THREE.MeshBasicMaterial({ visible: false })
             );
-            hitBox.position.set(0, 5.25, nz);
+            hitBox.position.set(0, 5.6, nz);
             hitBox.userData = { locationId: 'library' };
             group.add(hitBox);
 
@@ -1808,7 +1808,7 @@
             // 南棟大樓招牌（拿掉「穿堂」並加寬看板，完整顯示不裁字）
             const southSignTex = createBuildingSignTexture('南棟大樓 (1F司令台・保健室)', '#c2410c', '#ffffff');
             const southSign = new THREE.Mesh(
-                new THREE.BoxGeometry(13.6, 1.25, 0.35),
+                new THREE.BoxGeometry(18.5, 1.25, 0.35),
                 new THREE.MeshLambertMaterial({ map: southSignTex })
             );
             southSign.position.set(0, totalH + 1.1, sz - depth / 2);
