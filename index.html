@@ -163,8 +163,8 @@
         </div>
     </header>
 
-    <!-- 左側快速地點清單 (平板橫向與桌面版常駐，可收合) -->
-    <aside class="hidden md:flex fixed left-3 lg:left-4 top-28 lg:top-24 z-20 flex-col gap-2 pointer-events-none w-52 lg:w-60">
+    <!-- 左側快速地點清單（可收合；手機/平板/桌機自適應定位，避免遮擋標題） -->
+    <aside id="location-aside" class="flex fixed left-2.5 sm:left-3 lg:left-4 top-[10.8rem] sm:top-[9.8rem] md:top-[11.2rem] lg:top-24 z-20 flex-col gap-2 pointer-events-none w-[calc(100vw-1.25rem)] max-w-[15rem] sm:max-w-[15.5rem] lg:max-w-[15rem]">
         <div id="location-panel" class="glass-panel rounded-2xl p-2.5 shadow-lg pointer-events-auto">
             <div class="flex justify-between items-center px-2 pb-1.5 border-b border-slate-200/70">
                 <div class="text-xs font-bold text-slate-400 flex items-center gap-1.5 min-w-0">
@@ -176,7 +176,7 @@
                 </button>
             </div>
             <div id="location-panel-body" class="mt-1.5">
-                <div id="location-list" class="flex flex-col gap-1 max-h-[55vh] overflow-y-auto">
+                <div id="location-list" class="flex flex-col gap-1 max-h-[38vh] sm:max-h-[45vh] md:max-h-[50vh] lg:max-h-[55vh] overflow-y-auto">
                     <!-- 由 JS 動態生成地點按鈕 -->
                 </div>
             </div>
@@ -3610,6 +3610,7 @@
             camera.updateProjectionMatrix();
             renderer.setSize(w, h);
             renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            syncLocationAsideTop();
         }
 
         // ==========================================
@@ -3755,10 +3756,29 @@
             renderer.render(scene, camera);
         }
 
+        function syncLocationAsideTop() {
+            const aside = document.getElementById('location-aside');
+            const header = document.querySelector('header');
+            if (!aside || !header) return;
+            const rect = header.getBoundingClientRect();
+            const top = Math.max(88, Math.round(rect.bottom + 8));
+            aside.style.top = top + 'px';
+        }
+
+        function initLocationPanelResponsive() {
+            // 手機預設收合，避免蓋住標題與畫面；平板/桌機預設展開
+            const isMobile = window.innerWidth < 768;
+            if (isMobile && isLocationPanelOpen) {
+                toggleLocationPanel();
+            }
+            syncLocationAsideTop();
+        }
+
         // 啟動 3D 校園場景
         window.onload = function () {
             init3D();
             onWindowResize();
+            initLocationPanelResponsive();
             animate();
         };
     </script>
