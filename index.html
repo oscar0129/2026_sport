@@ -2248,11 +2248,20 @@
                 whistle.position.set(0, 0.82, 0.18);
                 ref.add(whistle);
 
-                // 位置：中央球場靠近司令台（司令台前方場地側）
-                ref.position.set(5.2, 0.25, 11.8);
+                // 位置：中央球場（場地中央偏南，靠近司令台方向）
+                ref.position.set(0.8, 0.25, 1.5);
                 ref.rotation.y = Math.PI; // 面向跑道/中央球場（-z 方向）
-                ref.userData = { isStarter: true };
+                ref.userData = { isAthlete: true, isStarter: true, athleteRole: 'starter' };
                 scene.add(ref);
+
+                // 加大點擊/觸碰感應範圍
+                const starterHit = new THREE.Mesh(
+                    new THREE.SphereGeometry(1.0, 10, 10),
+                    new THREE.MeshBasicMaterial({ visible: false })
+                );
+                starterHit.position.y = 0.95;
+                starterHit.userData = { isAthlete: true, isStarter: true, athleteRole: 'starter' };
+                ref.add(starterHit);
 
                 athletes.push({
                     group: ref,
