@@ -136,6 +136,10 @@
                     </div>
                     <p class="text-[11px] sm:text-xs text-slate-500 truncate">單指拖曳旋轉・雙指/滾輪縮放・點擊建築查看賽程</p>
                     <p class="text-[10px] sm:text-[11px] text-amber-700/90 mt-0.5 leading-snug">※ 賽程依原訂計畫建置，若遇天候或現場調整，以當日大會公告為準。</p>
+                    <button id="live-schedule-banner" onclick="openScheduleModal('venues')" class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 text-[10px] sm:text-[11px] font-bold border border-slate-200 max-w-full hover:bg-amber-50 transition cursor-pointer text-left">
+                        <span id="live-schedule-dot" class="w-2 h-2 rounded-full bg-slate-400 shrink-0"></span>
+                        <span id="live-schedule-text" class="truncate">正在載入賽程狀態…</span>
+                    </button>
                 </div>
             </div>
         </div>
@@ -2997,6 +3001,7 @@
             const modal = document.getElementById('schedule-modal');
             modal.classList.remove('hidden');
             switchScheduleTab(defaultTab);
+            refreshLiveScheduleStatus();
         }
 
         function closeScheduleModal() {
@@ -3774,11 +3779,136 @@
             syncLocationAsideTop();
         }
 
+        // ==========================================
+        // 8.5 即時賽程狀態 / 倒數計時（依裝置時間）
+        // ==========================================
+        const EVENT_START = new Date(2026, 11, 19, 8, 0, 0); // 2026/12/19 08:00 (local)
+        const EVENT_DAY = { y: 2026, m: 12, d: 19 };
+        const SCHEDULE_ITEMS = [
+            { start: '07:40', end: '07:50', label: '進場', place: '操場/各場地' },
+            { start: '07:50', end: '08:00', label: '暖身運動・運動員進場', place: '中央球場/跑道' },
+            { start: '08:00', end: '09:00', label: '開幕典禮與表演', place: '中央球場/南棟司令台' },
+            { start: '09:00', end: '09:15', label: '器材歸位/休息', place: '各場地' },
+            { start: '09:15', end: '09:25', label: '跳繩接力/幼班賽跑/趣味競賽', place: '中央球場/跑道/風雨球場' },
+            { start: '09:25', end: '09:40', label: '掌上明珠/一年級賽跑/趣味競賽', place: '中央球場/跑道/風雨球場' },
+            { start: '09:40', end: '10:00', label: '投籃高手/幼班夾糖果/三年級趣味', place: '中央球場/風雨球場' },
+            { start: '10:00', end: '10:20', label: '一年級夾糖果/2×100m決賽', place: '風雨球場/跑道' },
+            { start: '10:20', end: '10:40', label: '60/100m決賽', place: '跑道' },
+            { start: '10:40', end: '11:00', label: '200m決賽(六)', place: '跑道' },
+            { start: '11:00', end: '11:20', label: '拔河(一~四)/娃娃接力(二)', place: '風雨球場/跑道' },
+            { start: '11:20', end: '12:50', label: '環境整理＆午餐休息', place: '各場地' },
+            { start: '12:50', end: '13:00', label: '集合準備', place: '各場地' },
+            { start: '13:00', end: '13:25', label: '大隊接力決賽(三)', place: '跑道' },
+            { start: '13:25', end: '13:50', label: '大隊接力決賽(四)', place: '跑道' },
+            { start: '13:50', end: '14:15', label: '大隊接力決賽(五)', place: '跑道' },
+            { start: '14:15', end: '14:40', label: '大隊接力決賽(六)', place: '跑道' },
+            { start: '14:40', end: '15:00', label: '親師生聯誼賽', place: '跑道' },
+            { start: '15:10', end: '15:50', label: '頒獎＆閉幕典禮', place: '中央球場' },
+            { start: '16:00', end: '16:01', label: '全校放學', place: '校園' }
+        ];
+
+        function parseHM(hm) {
+            const parts = hm.split(':').map(Number);
+            return parts[0] * 60 + parts[1];
+        }
+        function isEventDay(d) {
+            return d.getFullYear() === EVENT_DAY.y && (d.getMonth() + 1) === EVENT_DAY.m && d.getDate() === EVENT_DAY.d;
+        }
+        function fmtCountdown(ms) {
+            const total = Math.max(0, Math.floor(ms / 1000));
+            const d = Math.floor(total / 86400);
+            const h = Math.floor((total % 86400) / 3600);
+            const m = Math.floor((total % 3600) / 60);
+            if (d > 0) return `${d}天${h}小時${m}分`;
+            if (h > 0) return `${h}小時${m}分`;
+            return `${m}分`;
+        }
+        function getLiveScheduleState(now = new Date()) {
+            const startMs = EVENT_START.getTime();
+            const diff = startMs - now.getTime();
+            const sameDay = isEventDay(now);
+            if (!sameDay && diff > 0) {
+                const next = SCHEDULE_ITEMS[0];
+                return { mode: 'countdown', text: `⏳ 倒數 ${fmtCountdown(diff)}｜${EVENT_DAY.m}/${EVENT_DAY.d} 08:00 開幕`, dot: 'bg-amber-400', current: [], next };
+            }
+            if (!sameDay && diff <= 0) {
+                return { mode: 'ended', text: '活動已圓滿結束｜感謝參與三村國小校慶運動會', dot: 'bg-slate-400', current: [], next: null };
+            }
+            const nowMin = now.getHours() * 60 + now.getMinutes();
+            const current = SCHEDULE_ITEMS.filter(it => nowMin >= parseHM(it.start) && nowMin < parseHM(it.end));
+            const next = SCHEDULE_ITEMS.find(it => parseHM(it.start) > nowMin) || null;
+            if (nowMin < parseHM('07:40')) {
+                return { mode: 'today', text: `⏳ 活動日倒數 ${fmtCountdown(diff)}｜下一個 ${SCHEDULE_ITEMS[0].start} ${SCHEDULE_ITEMS[0].label}`, dot: 'bg-amber-400', current: [], next: SCHEDULE_ITEMS[0] };
+            }
+            if (current.length > 0) {
+                const names = current.slice(0, 2).map(it => it.label).join(' / ');
+                const nextText = next ? `｜下一個 ${next.start} ${next.label}` : '';
+                return { mode: 'live', text: `🔴 活動進行中｜現在：${names}${nextText}`, dot: 'bg-emerald-500', current, next };
+            }
+            if (next) {
+                return { mode: 'gap', text: `🟡 活動進行中｜下一個 ${next.start} ${next.label}（${next.place}）`, dot: 'bg-amber-400', current: [], next };
+            }
+            return { mode: 'done', text: '今日賽程已結束｜感謝參與三村國小校慶運動會', dot: 'bg-slate-400', current: [], next: null };
+        }
+
+        function highlightCurrentScheduleRows(state) {
+            const rows = document.querySelectorAll('#tab-content-venues tbody tr, #tab-content-ceremony tbody tr');
+            if (!rows.length) return;
+            const activeStarts = new Set((state.current || []).map(it => it.start));
+            const nextStart = state.next ? state.next.start : null;
+            rows.forEach(row => {
+                const timeCell = row.querySelector('td');
+                const timeText = timeCell ? timeCell.textContent.trim() : '';
+                const rowStart = (timeText.match(/\d{2}:\d{2}/) || [null])[0];
+                const isNow = rowStart && activeStarts.has(rowStart);
+                const isNext = !isNow && rowStart && nextStart === rowStart;
+                row.classList.toggle('ring-2', isNow);
+                row.classList.toggle('ring-emerald-300', isNow);
+                row.style.backgroundColor = isNow ? '#ecfdf5' : (isNext ? '#fffbeb' : '');
+                // 標籤
+                let badge = row.querySelector('[data-live-badge]');
+                if ((isNow || isNext) && !badge) {
+                    badge = document.createElement('span');
+                    badge.setAttribute('data-live-badge', '1');
+                    badge.className = 'ml-1.5 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold align-middle';
+                    timeCell.appendChild(badge);
+                }
+                if (badge) {
+                    if (isNow) {
+                        badge.textContent = '進行中';
+                        badge.className = 'ml-1.5 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold align-middle bg-emerald-500 text-white';
+                        badge.style.display = '';
+                    } else if (isNext) {
+                        badge.textContent = '下一個';
+                        badge.className = 'ml-1.5 inline-block px-1.5 py-0.5 rounded text-[10px] font-bold align-middle bg-amber-400 text-white';
+                        badge.style.display = '';
+                    } else {
+                        badge.style.display = 'none';
+                    }
+                }
+            });
+        }
+
+        function refreshLiveScheduleStatus() {
+            const state = getLiveScheduleState(new Date());
+            const textEl = document.getElementById('live-schedule-text');
+            const dotEl = document.getElementById('live-schedule-dot');
+            const banner = document.getElementById('live-schedule-banner');
+            if (textEl) textEl.textContent = state.text;
+            if (dotEl) dotEl.className = `w-2 h-2 rounded-full shrink-0 ${state.dot} ${state.mode === 'live' ? 'animate-pulse' : ''}`;
+            if (banner) {
+                banner.className = `mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] sm:text-[11px] font-bold border max-w-full hover:bg-amber-50 transition cursor-pointer text-left ${state.mode === 'live' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : (state.mode === 'ended' || state.mode === 'done' ? 'bg-slate-100 text-slate-600 border-slate-200' : 'bg-amber-50 text-amber-800 border-amber-200')}`;
+            }
+            highlightCurrentScheduleRows(state);
+        }
+
         // 啟動 3D 校園場景
         window.onload = function () {
             init3D();
             onWindowResize();
             initLocationPanelResponsive();
+            refreshLiveScheduleStatus();
+            setInterval(refreshLiveScheduleStatus, 30000);
             animate();
         };
     </script>
