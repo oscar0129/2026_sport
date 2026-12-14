@@ -1694,105 +1694,6 @@
                 }
             }
 
-            // ★ 左右延伸翼：將南棟大樓向左右延伸，與西棟/東棟大樓連接成一體 ★
-            const extWingW = 13.0; // 從南棟端點(x=±15.05) 延伸到西/東棟外緣(x=±28.05)
-            const connDepth = (sz - depth / 2) - 12.05; // 連接廊深度：南棟北面(16.75) 到 西/東棟南面(12.05) = 4.7
-            const connW = 8.2; // 與西/東棟同寬
-            [-1, 1].forEach(side => {
-                const extCx = side * (15.05 + extWingW / 2); // 延伸翼中心 x = ±21.55
-                const connCx = side * 24; // 連接廊中心對齊西/東棟 x = ±24
-
-                // --- 延伸翼（沿南棟同一排，左右各一段） ---
-                const ext1 = new THREE.Mesh(new THREE.BoxGeometry(extWingW, floor1H, depth), wallMat);
-                ext1.position.set(extCx, floor1H / 2, sz);
-                ext1.castShadow = true; ext1.receiveShadow = true; group.add(ext1);
-                const ext2 = new THREE.Mesh(new THREE.BoxGeometry(extWingW, floorH, depth), wallMat);
-                ext2.position.set(extCx, floor1H + floorH / 2, sz);
-                ext2.castShadow = true; ext2.receiveShadow = true; group.add(ext2);
-                const extUpper = new THREE.Mesh(new THREE.BoxGeometry(extWingW, floorH * 2, depth), wallMat);
-                extUpper.position.set(extCx, upperBase + floorH, sz);
-                extUpper.castShadow = true; extUpper.receiveShadow = true; group.add(extUpper);
-                const extRoof = new THREE.Mesh(
-                    new THREE.BoxGeometry(extWingW + 0.4, 0.6, depth + 0.8),
-                    new THREE.MeshLambertMaterial({ color: 0xea580c })
-                );
-                extRoof.position.set(extCx, totalH + 0.3, sz);
-                extRoof.castShadow = true; group.add(extRoof);
-
-                // 延伸翼樓層橫帶（與主樓一致）
-                [floor1H, upperBase, upperBase + floorH].forEach(by => {
-                    [-1, 1].forEach(face => {
-                        const b = new THREE.Mesh(new THREE.BoxGeometry(extWingW + 0.2, 0.18, 0.4), bandMat);
-                        b.position.set(extCx, by, face < 0 ? sz - depth / 2 - 0.1 : sz + depth / 2 + 0.1);
-                        group.add(b);
-                    });
-                });
-
-                // 延伸翼南/北面窗戶（每樓層 4 格，與主樓風格一致）
-                for (let floorIdx = 0; floorIdx < 4; floorIdx++) {
-                    const winY = [0, floor1H, upperBase, upperBase + floorH][floorIdx] + 1.5;
-                    for (let i = 0; i < 4; i++) {
-                        const wx = side * (totalW / 2 + 1.7 + i * 3.1);
-                        if (Math.abs(wx) > 27.8) continue;
-                        const winS = new THREE.Mesh(winGeo, winMat);
-                        winS.position.set(wx, winY, zSouth);
-                        group.add(winS);
-                        const sillS = new THREE.Mesh(sillGeo, sillMat);
-                        sillS.position.set(wx, winY - 0.68, sz + depth / 2 + 0.16);
-                        group.add(sillS);
-
-                        const winN = new THREE.Mesh(winGeo, winMat);
-                        winN.position.set(wx, winY, zNorth);
-                        group.add(winN);
-                        const sillN = new THREE.Mesh(sillGeo, sillMat);
-                        sillN.position.set(wx, winY - 0.68, sz - depth / 2 - 0.16);
-                        group.add(sillN);
-                    }
-                }
-                // 延伸翼立柱（端點與中間）
-                [extCx - extWingW / 2, extCx, extCx + extWingW / 2].forEach(colX => {
-                    if (Math.abs(colX - side * 15) < 0.2) return;
-                    [-1, 1].forEach(face => {
-                        const col = new THREE.Mesh(colGeo, colMat);
-                        col.position.set(colX, totalH / 2, face < 0 ? sz - depth / 2 - 0.15 : sz + depth / 2 + 0.15);
-                        col.castShadow = true; group.add(col);
-                    });
-                });
-
-                // --- 轉角連接廊（從南棟北側往北接到西/東棟南側） ---
-                const connCz = 12.05 + connDepth / 2; // 12.05 ~ 16.75 的中心
-                const conn1 = new THREE.Mesh(new THREE.BoxGeometry(connW, floor1H, connDepth), wallMat);
-                conn1.position.set(connCx, floor1H / 2, connCz);
-                conn1.castShadow = true; conn1.receiveShadow = true; group.add(conn1);
-                const conn2 = new THREE.Mesh(new THREE.BoxGeometry(connW, floorH, connDepth), wallMat);
-                conn2.position.set(connCx, floor1H + floorH / 2, connCz);
-                conn2.castShadow = true; conn2.receiveShadow = true; group.add(conn2);
-                const connUpper = new THREE.Mesh(new THREE.BoxGeometry(connW, floorH * 2, connDepth), wallMat);
-                connUpper.position.set(connCx, upperBase + floorH, connCz);
-                connUpper.castShadow = true; connUpper.receiveShadow = true; group.add(connUpper);
-                const connRoof = new THREE.Mesh(
-                    new THREE.BoxGeometry(connW + 0.6, 0.6, connDepth + 0.6),
-                    new THREE.MeshLambertMaterial({ color: 0xea580c })
-                );
-                connRoof.position.set(connCx, totalH + 0.3, connCz);
-                connRoof.castShadow = true; group.add(connRoof);
-
-                // 連接廊外側窗戶（面向校園外側：西側看西、東側看東）
-                const outerFaceX = side * (24 + connW / 2 + 0.05);
-                // 連接廊樓層橫帶（外側面）
-                [floor1H, upperBase, upperBase + floorH].forEach(by => {
-                    const b = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.18, connDepth + 0.2), bandMat);
-                    b.position.set(outerFaceX - side * 0.08, by, connCz);
-                    group.add(b);
-                });
-                for (let floorIdx = 0; floorIdx < 4; floorIdx++) {
-                    const winY = [0, floor1H, upperBase, upperBase + floorH][floorIdx] + 1.5;
-                    const connWin = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.2, 1.8), winMat);
-                    connWin.position.set(outerFaceX, winY, connCz);
-                    group.add(connWin);
-                }
-            });
-
             // 南棟大樓招牌（拿掉「穿堂」並加寬看板，完整顯示不裁字）
             const southSignTex = createBuildingSignTexture('南棟大樓 (1F司令台・保健室)', '#c2410c', '#ffffff');
             const southSign = new THREE.Mesh(
@@ -1802,12 +1703,12 @@
             southSign.position.set(0, totalH + 1.1, sz - depth / 2);
             group.add(southSign);
 
-            // 隱形點擊感應盒 (涵蓋整個南棟大樓，含左右延伸翼與連接廊)
+            // 隱形點擊感應盒 (涵蓋整個南棟大樓)
             const hitBox = new THREE.Mesh(
-                new THREE.BoxGeometry(58, totalH + 1.5, 14),
+                new THREE.BoxGeometry(totalW + 1, totalH + 1.5, depth + 5),
                 new THREE.MeshBasicMaterial({ visible: false })
             );
-            hitBox.position.set(0, totalH / 2, 18.5);
+            hitBox.position.set(0, totalH / 2, sz - 1.5);
             hitBox.userData = { locationId: 'south_building' };
             group.add(hitBox);
 
