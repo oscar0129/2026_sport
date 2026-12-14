@@ -162,17 +162,29 @@
         </div>
     </header>
 
-    <!-- 左側快速地點清單 (平板橫向與桌面版常駐) -->
+    <!-- 左側快速地點清單 (平板橫向與桌面版常駐，可收合) -->
     <aside class="hidden md:flex fixed left-3 lg:left-4 top-28 lg:top-24 z-20 flex-col gap-2 pointer-events-none w-52 lg:w-60">
-        <div class="glass-panel rounded-2xl p-2.5 shadow-lg pointer-events-auto">
-            <div class="text-xs font-bold text-slate-400 px-2 pb-1.5 border-b border-slate-200/70 flex justify-between items-center">
-                <span>📍 校園場地與賽程導覽</span>
-                <span class="text-[10px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded">7 區域</span>
+        <div id="location-panel" class="glass-panel rounded-2xl p-2.5 shadow-lg pointer-events-auto">
+            <div class="flex justify-between items-center px-2 pb-1.5 border-b border-slate-200/70">
+                <div class="text-xs font-bold text-slate-400 flex items-center gap-1.5 min-w-0">
+                    <span class="truncate">📍 校園場地與賽程導覽</span>
+                    <span class="text-[10px] bg-amber-100 text-amber-700 px-1.5 py-0.5 rounded shrink-0">7 區域</span>
+                </div>
+                <button id="location-panel-toggle" onclick="toggleLocationPanel()" class="ml-2 w-7 h-7 shrink-0 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-500 hover:text-amber-700 flex items-center justify-center text-xs font-bold transition" title="收合導覽" aria-label="收合導覽" aria-expanded="true" aria-controls="location-panel-body">
+                    <span id="location-panel-toggle-icon">◀</span>
+                </button>
             </div>
-            <div id="location-list" class="mt-1.5 flex flex-col gap-1 max-h-[55vh] overflow-y-auto">
-                <!-- 由 JS 動態生成地點按鈕 -->
+            <div id="location-panel-body" class="mt-1.5">
+                <div id="location-list" class="flex flex-col gap-1 max-h-[55vh] overflow-y-auto">
+                    <!-- 由 JS 動態生成地點按鈕 -->
+                </div>
             </div>
         </div>
+        <button id="location-panel-collapsed" onclick="toggleLocationPanel()" class="hidden glass-panel rounded-2xl px-3 py-2.5 shadow-lg pointer-events-auto text-xs font-bold text-slate-600 hover:bg-amber-50 hover:text-amber-700 items-center gap-2 transition self-start" title="展開場地導覽" aria-label="展開場地導覽">
+            <span>📍</span>
+            <span>場地導覽</span>
+            <span class="text-slate-400">▶</span>
+        </button>
     </aside>
 
     <!-- 底部地點快捷列 (專為手機與直向平板設計) -->
@@ -242,7 +254,7 @@
             <!-- 快速提問標籤 -->
             <div class="px-3 py-1.5 bg-slate-50 border-t border-slate-100 flex gap-1.5 overflow-x-auto">
                 <button onclick="askQuickQuestion('跑道與大隊接力幾點開始？')" class="shrink-0 px-2.5 py-1 bg-white border border-slate-200 hover:border-amber-400 rounded-full text-[11px] text-slate-600 transition">🏃 跑道/大隊接力</button>
-                <button onclick="askQuickQuestion('家長趣味競賽是什麼項目？')" class="shrink-0 px-2.5 py-1 bg-white border border-slate-200 hover:border-amber-400 rounded-full text-[11px] text-slate-600 transition">🤝 家長趣味競賽</button>
+                <button onclick="askQuickQuestion('中央球場有什麼賽程？')" class="shrink-0 px-2.5 py-1 bg-white border border-slate-200 hover:border-amber-400 rounded-full text-[11px] text-slate-600 transition">⚽ 中央球場賽程</button>
                 <button onclick="askQuickQuestion('家長進校時間與停車規定？')" class="shrink-0 px-2.5 py-1 bg-white border border-slate-200 hover:border-amber-400 rounded-full text-[11px] text-slate-600 transition">🛵 進校/停車規定</button>
                 <button onclick="askQuickQuestion('二手校服與請假單在哪辦理？')" class="shrink-0 px-2.5 py-1 bg-white border border-slate-200 hover:border-amber-400 rounded-full text-[11px] text-slate-600 transition">👕 二手校服/警衛室</button>
             </div>
@@ -369,7 +381,7 @@
                                 <tr>
                                     <td class="py-2.5 px-3 font-bold">10:00-10:20</td>
                                     <td class="py-2.5 px-3">夾糖果（一年級趣味）</td>
-                                    <td class="py-2.5 px-3 font-bold text-amber-700">家長會趣味競賽（背傳接球）</td>
+                                    <td class="py-2.5 px-3 text-slate-400">—</td>
                                     <td class="py-2.5 px-3 font-bold text-red-600">2×100公尺決賽（五、六年級）</td>
                                 </tr>
                                 <tr class="bg-slate-50/60">
@@ -495,13 +507,12 @@
                 icon: '⚽',
                 position: { x: 0, y: 3.5, z: -2 },
                 cameraOffset: { x: 0, y: 28, z: 30 },
-                description: '【08:00 典禮與表演主場】操場中央劃分為北藍南橘兩塊長方形綜合球場！08:00 起舉辦開幕典禮與武術/熱舞/幼兒律動表演，09:15 起進行跳繩與趣味競賽，10:00 更有家長會「背傳接球」趣味競賽！',
+                description: '【08:00 典禮與表演主場】操場中央劃分為北藍南橘兩塊長方形綜合球場！08:00 起舉辦開幕典禮與武術/熱舞/幼兒律動表演，09:15 起進行跳繩與趣味競賽，下午頒獎閉幕！',
                 highlights: [
                     '08:00-09:10｜開幕典禮、戰鼓開場、鹽行國中/三村武術隊、二年級熱舞、幼兒園律動',
                     '09:15-09:25｜跳繩接力（五年級）',
                     '09:25-09:40｜掌上明珠（二年級趣味競賽）',
                     '09:40-10:00｜投籃高手（六年級趣味競賽）',
-                    '10:00-10:20｜家長會趣味競賽（背傳接球）',
                     '11:20-12:50｜環境整理 ＆ 午餐休息（低年級餐後放學）',
                     '15:10-15:50｜頒獎 ＆ 閉幕典禮（16:00 全校放學）'
                 ]
@@ -1382,17 +1393,6 @@
             );
             podiumBand.position.set(0, podiumDeckH - 0.35, podiumZ);
             group.add(podiumBand);
-
-            // 司令台前方階梯（兩階，方便貴賓上台）
-            const stepMat = new THREE.MeshLambertMaterial({ color: 0xfde68a });
-            [[1.1, 0.28], [0.55, 0.84]].forEach(([stepH, offset]) => {
-                const step = new THREE.Mesh(
-                    new THREE.BoxGeometry(3.2, stepH, 0.55),
-                    stepMat
-                );
-                step.position.set(0, stepH / 2, podiumZ - 1.7 - offset);
-                group.add(step);
-            });
 
             // 司令台挑高頂棚
             const podiumRoof = new THREE.Mesh(
@@ -2847,6 +2847,26 @@
         // ==========================================
         // 5. 語音合成導覽 (Web Speech API)
         // ==========================================
+        let isLocationPanelOpen = true;
+        function toggleLocationPanel() {
+            isLocationPanelOpen = !isLocationPanelOpen;
+            const panel = document.getElementById('location-panel');
+            const collapsedBtn = document.getElementById('location-panel-collapsed');
+            const icon = document.getElementById('location-panel-toggle-icon');
+            const toggleBtn = document.getElementById('location-panel-toggle');
+            if (panel) panel.classList.toggle('hidden', !isLocationPanelOpen);
+            if (collapsedBtn) {
+                collapsedBtn.classList.toggle('hidden', isLocationPanelOpen);
+                collapsedBtn.classList.toggle('flex', !isLocationPanelOpen);
+            }
+            if (icon) icon.textContent = isLocationPanelOpen ? '◀' : '▶';
+            if (toggleBtn) {
+                toggleBtn.setAttribute('aria-expanded', String(isLocationPanelOpen));
+                toggleBtn.title = isLocationPanelOpen ? '收合導覽' : '展開導覽';
+                toggleBtn.setAttribute('aria-label', isLocationPanelOpen ? '收合導覽' : '展開導覽');
+            }
+        }
+
         function toggleTTS() {
             isTTSOn = !isTTSOn;
             const icon = document.getElementById('tts-icon');
@@ -2931,7 +2951,7 @@
                 return '🏃 <strong>紅色 PU 跑道賽程時間表：</strong><br>• 09:15-09:25 分組賽跑(幼稚班)<br>• 09:25-09:40 分組賽跑(一年級)<br>• 10:00-10:20 2×100m決賽(五六) / 10:20-10:40 60/100m決賽(三四五)<br>• 10:40-11:00 200m決賽(六) / 11:00-11:20 娃娃接力(二)<br>• <strong>下午大隊接力：</strong>13:00(三年級)、13:25(四年級)、13:50(五年級)、14:15(六年級)，14:40 親師生聯誼賽！';
             }
             if (q.includes('家長') && (q.includes('趣味') || q.includes('競賽') || q.includes('背傳'))) {
-                return '🤝 <strong>家長會趣味競賽：</strong><br>比賽項目為<strong>「背傳接球」</strong>，將於 <strong>10:00-10:20</strong> 在<strong>中央球場</strong>熱鬧登場，歡迎家長們踴躍下場同樂！';
+                return '📣 目前賽程總覽中<strong>沒有安排家長會趣味競賽</strong>喔！中央球場 10:00-10:20 時段為空檔，可留意現場大會廣播公告。';
             }
             if (q.includes('停車') || q.includes('進校') || q.includes('7:40') || q.includes('8:00') || q.includes('禹帝宮')) {
                 return '🛵 <strong>校慶進校與停車規定：</strong><br>• <strong>07:40 以前：</strong>不開放汽車及一般機車入校，早到家長可將機車停放於「<strong>禹帝宮廟前廣場</strong>」再步行入校（協助班級搬運大型物資請先向導師申請臨時通行證）。<br>• <strong>08:00 以後：</strong>開放家長騎乘機車入校，依現場指引停放至指定區域。';
