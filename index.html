@@ -636,6 +636,8 @@
         let labelElements = {};
         let clouds = [];
         let balloons = [];
+        let snowflakes = []; // 聖誕節飄雪粒子陣列
+        let christmasLights = []; // 聖誕燈泡閃爍陣列
         let landmarkPins = []; // 3D 無敵星星地標提示陣列
         let athletes = []; // 小小運動員動畫陣列
         let tugGroups = []; // 風雨操場拔河賽動態陣列
@@ -2571,6 +2573,9 @@
                 balloons.push({ mesh: balloon, baseY: 3.2, phase: idx * 1.1 });
             });
 
+            // ★ 聖誕節場景裝飾：聖誕樹、雪人、聖誕彩燈與飄雪 ★
+            buildChristmasDecorations();
+
             // 天空漂浮白雲
             const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
             for (let i = 0; i < 6; i++) {
@@ -2587,6 +2592,137 @@
 
             // ★ 學校周遭外圍綠色草地：運動會與社區周邊建築造景 (不影響學校主體) ★
             buildSurroundingCampusStructures();
+        }
+
+        // (I-1) 聖誕節限定的 3D 裝飾：聖誕樹、雪人、彩燈與飄雪
+        function buildChristmasDecorations() {
+            const xmasGroup = new THREE.Group();
+            const darkGreen = new THREE.MeshLambertMaterial({ color: 0x15803d });
+            const green = new THREE.MeshLambertMaterial({ color: 0x22c55e });
+            const trunkMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
+            const goldMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+            const redMat = new THREE.MeshLambertMaterial({ color: 0xdc2626 });
+            const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+            const lightColors = [0xef4444, 0xfacc15, 0x3b82f6, 0x22c55e, 0xec4899];
+
+            // 1. 聖誕樹（操場四周與司令台旁）
+            const treeSpots = [
+                [-20, -24, 1.0], [20, -24, 1.0],
+                [-22, 20, 0.9], [22, 20, 0.9],
+                [-4.6, 12.2, 0.65], [4.6, 12.2, 0.65]
+            ];
+            treeSpots.forEach(([tx, tz, s], idx) => {
+                const tree = new THREE.Group();
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22 * s, 0.3 * s, 1.2 * s, 8), trunkMat);
+                trunk.position.y = 0.6 * s;
+                tree.add(trunk);
+
+                [1.8, 1.45, 1.1].forEach((r, layer) => {
+                    const cone = new THREE.Mesh(
+                        new THREE.ConeGeometry(r * s, (2.1 - layer * 0.15) * s, 12),
+                        layer % 2 === 0 ? darkGreen : green
+                    );
+                    cone.position.y = (1.7 + layer * 0.95) * s;
+                    cone.castShadow = true;
+                    tree.add(cone);
+                });
+
+                // 樹頂星星
+                const star = new THREE.Mesh(new THREE.OctahedronGeometry(0.32 * s, 0), goldMat);
+                star.position.y = 4.6 * s;
+                tree.add(star);
+
+                // 懸掛彩燈小球
+                for (let i = 0; i < 14; i++) {
+                    const a = (i / 14) * Math.PI * 2 + idx;
+                    const h = 1.5 + (i % 5) * 0.55;
+                    const radius = (1.55 - (i % 5) * 0.24) * s;
+                    const bulb = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.12 * s, 10, 8),
+                        new THREE.MeshBasicMaterial({ color: lightColors[i % lightColors.length] })
+                    );
+                    bulb.position.set(Math.cos(a) * radius, h * s, Math.sin(a) * radius);
+                    tree.add(bulb);
+                    christmasLights.push({ mesh: bulb, phase: i * 0.7 + idx });
+                }
+
+                tree.position.set(tx, 0, tz);
+                xmasGroup.add(tree);
+            });
+
+            // 2. 雪人（校門口迎賓）
+            const snowman = new THREE.Group();
+            [
+                { y: 0.7, r: 0.7 }, { y: 1.7, r: 0.52 }, { y: 2.5, r: 0.38 }
+            ].forEach(({ y, r }) => {
+                const ball = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 16), whiteMat);
+                ball.position.y = y;
+                ball.castShadow = true;
+                snowman.add(ball);
+            });
+            [-0.16, 0.16].forEach(ex => {
+                const eye = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), new THREE.MeshBasicMaterial({ color: 0x111827 }));
+                eye.position.set(ex, 2.58, -0.34);
+                snowman.add(eye);
+            });
+            const carrot = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.4, 8), new THREE.MeshLambertMaterial({ color: 0xf97316 }));
+            carrot.position.set(0, 2.46, -0.44);
+            carrot.rotation.x = -Math.PI / 2;
+            snowman.add(carrot);
+            const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.09, 8, 20), redMat);
+            scarf.position.y = 2.13;
+            scarf.rotation.x = Math.PI / 2;
+            snowman.add(scarf);
+            const hatBrim = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.08, 16), new THREE.MeshLambertMaterial({ color: 0x1f2937 }));
+            hatBrim.position.y = 2.85;
+            snowman.add(hatBrim);
+            const hatTop = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.5, 16), new THREE.MeshLambertMaterial({ color: 0x1f2937 }));
+            hatTop.position.y = 3.12;
+            snowman.add(hatTop);
+            snowman.position.set(-4.5, 0, 35.5);
+            xmasGroup.add(snowman);
+
+            // 3. 司令台與校門聖誕彩燈串
+            function createLightString(p1, p2, count) {
+                for (let i = 1; i < count; i++) {
+                    const t = i / count;
+                    const x = p1.x + (p2.x - p1.x) * t;
+                    const y = p1.y + (p2.y - p1.y) * t - Math.sin(t * Math.PI) * 1.2;
+                    const z = p1.z + (p2.z - p1.z) * t;
+                    const bulb = new THREE.Mesh(
+                        new THREE.SphereGeometry(0.16, 10, 8),
+                        new THREE.MeshBasicMaterial({ color: lightColors[i % lightColors.length] })
+                    );
+                    bulb.position.set(x, y, z);
+                    xmasGroup.add(bulb);
+                    christmasLights.push({ mesh: bulb, phase: i * 0.5 + count });
+                }
+            }
+            createLightString({ x: -3.6, y: 9.2, z: 8.5 }, { x: 3.6, y: 9.2, z: 8.5 }, 16);
+            createLightString({ x: -6, y: 7.5, z: 35 }, { x: 6, y: 7.5, z: 35 }, 20);
+
+            scene.add(xmasGroup);
+
+            // 4. 聖誕飄雪粒子（Points 材質，覆蓋整個校園）
+            const snowCount = 900;
+            const positions = new Float32Array(snowCount * 3);
+            for (let i = 0; i < snowCount; i++) {
+                positions[i * 3] = (Math.random() - 0.5) * 150;
+                positions[i * 3 + 1] = Math.random() * 60;
+                positions[i * 3 + 2] = (Math.random() - 0.5) * 150;
+            }
+            const snowGeo = new THREE.BufferGeometry();
+            snowGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            const snowMat = new THREE.PointsMaterial({
+                color: 0xffffff,
+                size: 0.42,
+                transparent: true,
+                opacity: 0.85,
+                depthWrite: false
+            });
+            const snow = new THREE.Points(snowGeo, snowMat);
+            scene.add(snow);
+            snowflakes.push(snow);
         }
 
         // (I-2) 學校周遭外圍綠色區塊的運動會與社區建築裝飾
@@ -3959,6 +4095,23 @@
             // 校慶氣球上下輕盈漂浮
             balloons.forEach(b => {
                 b.mesh.position.y = b.baseY + Math.sin(elapsed * 2.2 + b.phase) * 0.25;
+            });
+
+            // 聖誕節彩燈閃爍 + 飄雪粒子緩緩落下
+            christmasLights.forEach(l => {
+                const pulse = 0.65 + Math.sin(elapsed * 3 + l.phase) * 0.35;
+                l.mesh.material.opacity = pulse;
+                l.mesh.material.transparent = true;
+            });
+            snowflakes.forEach(snow => {
+                const pos = snow.geometry.attributes.position;
+                for (let i = 0; i < pos.count; i++) {
+                    let y = pos.getY(i) - delta * (1.8 + (i % 5) * 0.25);
+                    if (y < 0) y = 55 + Math.random() * 5;
+                    pos.setY(i, y);
+                    pos.setX(i, pos.getX(i) + Math.sin(elapsed * 0.8 + i) * delta * 0.15);
+                }
+                pos.needsUpdate = true;
             });
 
             // 西棟 1F 風雨操場 7v7 拔河隊伍來回拉鋸動態
