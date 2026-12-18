@@ -1544,159 +1544,85 @@
             podSign.position.set(0, podiumRoofY, podiumZ - 1.975);
             group.add(podSign);
 
-            // ★ 司令台上的貴賓人物：Q版女校長 + Q版男家長會長 + 2位來賓 ★
+            // ★ 司令台上的貴賓人物：長髮美麗的女校長 + 帥氣的男家長會長 + 2位來賓 ★
             function createVIP(opts) {
                 const { x, z, outfitColor, isFemaleLongHair, hasTie, scale = 1.0 } = opts;
                 const vip = new THREE.Group();
+                const skin = new THREE.MeshLambertMaterial({ color: 0xffedd5 });
+                const hairColor = new THREE.MeshLambertMaterial({ color: 0x291509 });
 
-                // Q版材質：圓滑、粉嫩、偏可愛
-                const skin = new THREE.MeshStandardMaterial({ color: 0xffd9b3, roughness: 0.85 });
-                const hairColor = new THREE.MeshStandardMaterial({ color: 0x3b2412, roughness: 0.9 });
-                const eyeWhite = new THREE.MeshBasicMaterial({ color: 0xffffff });
-                const eyeDark = new THREE.MeshBasicMaterial({ color: 0x1e293b });
-                const cheekMat = new THREE.MeshBasicMaterial({ color: 0xff9b9b, transparent: true, opacity: 0.65 });
-                const shoeMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.7 });
-
-                // 頭部（加大圓頭，Q版比例）
-                const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 24), skin);
-                head.position.y = 1.6;
+                // 頭部
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 16), skin);
+                head.position.y = 1.55;
                 head.castShadow = true;
                 vip.add(head);
 
-                // 頭髮造型（圓滑瓜皮 + 前額瀏海）
+                // 頭髮造型
                 const topHair = new THREE.Mesh(
-                    new THREE.SphereGeometry(0.44, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.55),
+                    new THREE.SphereGeometry(0.34, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.58),
                     hairColor
                 );
-                topHair.position.y = 1.62;
+                topHair.position.y = 1.58;
                 vip.add(topHair);
 
-                const bangGeo = new THREE.SphereGeometry(0.15, 20, 16);
-                [[-0.22, 1.78, -0.30], [0, 1.82, -0.36], [0.22, 1.78, -0.30]].forEach(([bx, by, bz], idx) => {
-                    const bang = new THREE.Mesh(bangGeo, hairColor);
-                    bang.position.set(bx, by, bz);
-                    bang.scale.set(1.1, 0.75, 0.7);
-                    bang.rotation.z = (idx - 1) * 0.25;
-                    vip.add(bang);
-                });
-
                 if (isFemaleLongHair) {
-                    // Q版長髮：後面圓弧長髮 + 兩側鬢髮
-                    const backHair = new THREE.Mesh(new THREE.SphereGeometry(0.42, 24, 20), hairColor);
-                    backHair.position.set(0, 1.30, 0.16);
-                    backHair.scale.set(1.15, 1.25, 0.85);
-                    vip.add(backHair);
-
-                    [-0.34, 0.34].forEach((sx) => {
-                        const sideHair = new THREE.Mesh(new THREE.SphereGeometry(0.16, 20, 16), hairColor);
-                        sideHair.position.set(sx, 1.35, -0.16);
-                        sideHair.scale.set(0.7, 2.1, 0.8);
-                        vip.add(sideHair);
-                    });
-
-                    // 粉色蝴蝶結
-                    const bowMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.6 });
-                    const bowL = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), bowMat);
-                    bowL.position.set(-0.12, 1.96, -0.18);
-                    bowL.scale.set(1.4, 0.9, 0.5);
-                    vip.add(bowL);
-                    const bowR = bowL.clone();
-                    bowR.position.x = 0.12;
-                    vip.add(bowR);
-                    const bowCenter = new THREE.Mesh(new THREE.SphereGeometry(0.05, 12, 10), bowMat);
-                    bowCenter.position.set(0, 1.96, -0.22);
-                    vip.add(bowCenter);
+                    // 長髮美麗女校長的飄逸長髮
+                    const backLongHair = new THREE.Mesh(
+                        new THREE.BoxGeometry(0.56, 0.85, 0.24),
+                        hairColor
+                    );
+                    backLongHair.position.set(0, 1.25, 0.18);
+                    vip.add(backLongHair);
                 }
 
-                // Q版大眼睛（眼白 + 瞳孔 + 高光）
-                [-0.15, 0.15].forEach((ex) => {
-                    const white = new THREE.Mesh(new THREE.SphereGeometry(0.095, 20, 16), eyeWhite);
-                    white.position.set(ex, 1.62, -0.36);
-                    white.scale.set(1, 1.15, 0.55);
-                    vip.add(white);
+                // 精緻五官
+                const eyeMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+                const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), eyeMat);
+                eyeL.position.set(-0.1, 1.56, -0.29);
+                vip.add(eyeL);
+                const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 8), eyeMat);
+                eyeR.position.set(0.1, 1.56, -0.29);
+                vip.add(eyeR);
 
-                    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.055, 16, 12), eyeDark);
-                    pupil.position.set(ex, 1.61, -0.40);
-                    pupil.scale.set(1, 1.1, 0.6);
-                    vip.add(pupil);
-
-                    const shine = new THREE.Mesh(new THREE.SphereGeometry(0.018, 10, 8), eyeWhite);
-                    shine.position.set(ex - 0.018, 1.64, -0.43);
-                    vip.add(shine);
-                });
-
-                // 腮紅 + 微笑嘴巴 + 小鼻子
-                [-0.27, 0.27].forEach((cx) => {
-                    const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 10), cheekMat);
-                    cheek.position.set(cx, 1.49, -0.34);
-                    cheek.scale.set(1.2, 0.7, 0.3);
-                    vip.add(cheek);
-                });
-                const mouth = new THREE.Mesh(
-                    new THREE.TorusGeometry(0.055, 0.012, 8, 20, Math.PI),
-                    new THREE.MeshBasicMaterial({ color: 0xbe123c })
-                );
-                mouth.position.set(0, 1.47, -0.39);
-                mouth.rotation.x = Math.PI;
-                vip.add(mouth);
-                const nose = new THREE.Mesh(new THREE.SphereGeometry(0.035, 12, 10), skin);
-                nose.position.set(0, 1.54, -0.41);
-                vip.add(nose);
-
-                // 圓滾滾身體（Q版短大腿）
+                // 禮服 / 西裝
                 const body = new THREE.Mesh(
-                    new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.3, 0.34, 8, 20) : new THREE.CylinderGeometry(0.3, 0.34, 0.7, 20),
-                    new THREE.MeshStandardMaterial({ color: outfitColor, roughness: 0.7 })
+                    new THREE.CylinderGeometry(0.24, 0.30, 0.72, 12),
+                    new THREE.MeshLambertMaterial({ color: outfitColor })
                 );
                 body.position.y = 0.92;
                 body.castShadow = true;
                 vip.add(body);
 
                 if (hasTie) {
-                    // 白領口 + 紅領帶
-                    const collar = new THREE.Mesh(
-                        new THREE.CylinderGeometry(0.2, 0.26, 0.14, 16),
-                        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 })
-                    );
-                    collar.position.y = 1.22;
-                    vip.add(collar);
+                    // 帥氣男家長會長的紅領帶與白襯衫領口
                     const tie = new THREE.Mesh(
-                        new THREE.BoxGeometry(0.09, 0.34, 0.07),
-                        new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.6 })
+                        new THREE.BoxGeometry(0.08, 0.36, 0.06),
+                        new THREE.MeshBasicMaterial({ color: 0xdc2626 })
                     );
-                    tie.position.set(0, 1.02, -0.28);
+                    tie.position.set(0, 1.02, -0.26);
                     vip.add(tie);
                 }
 
-                // 雙手（短圓手，微舉揮手）
-                const armGeo = new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.075, 0.34, 6, 12) : new THREE.CylinderGeometry(0.075, 0.075, 0.46, 12);
+                // 雙手 (微舉揮手致意)
+                const armGeo = new THREE.CylinderGeometry(0.07, 0.07, 0.52, 8);
                 const armL = new THREE.Mesh(armGeo, skin);
-                armL.position.set(-0.37, 1.06, -0.06);
-                armL.rotation.z = 0.45;
+                armL.position.set(-0.33, 1.05, -0.08);
+                armL.rotation.z = 0.35;
                 vip.add(armL);
-                const handL = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), skin);
-                handL.position.set(-0.48, 1.24, -0.06);
-                vip.add(handL);
 
                 const armR = new THREE.Mesh(armGeo, skin);
-                armR.position.set(0.37, 1.16, -0.12);
-                armR.rotation.z = -0.85;
+                armR.position.set(0.33, 1.15, -0.15);
+                armR.rotation.z = -0.75;
                 vip.add(armR);
-                const handR = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 12), skin);
-                handR.position.set(0.53, 1.34, -0.12);
-                vip.add(handR);
 
-                // 雙腿 + 小皮鞋
-                const legGeo = new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.085, 0.34, 6, 12) : new THREE.CylinderGeometry(0.085, 0.08, 0.5, 12);
-                [-0.14, 0.14].forEach((lx) => {
-                    const leg = new THREE.Mesh(legGeo, shoeMat);
-                    leg.position.set(lx, 0.32, 0);
-                    vip.add(leg);
-                    const shoe = new THREE.Mesh(new THREE.SphereGeometry(0.14, 16, 12), shoeMat);
-                    shoe.position.set(lx, 0.12, -0.06);
-                    shoe.scale.set(1, 0.55, 1.4);
-                    vip.add(shoe);
-                });
+                // 雙腿
+                const legGeo = new THREE.CylinderGeometry(0.09, 0.08, 0.55, 8);
+                const legL = new THREE.Mesh(legGeo, new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+                legL.position.set(-0.12, 0.3, 0);
+                vip.add(legL);
+                const legR = new THREE.Mesh(legGeo, new THREE.MeshLambertMaterial({ color: 0x1e293b }));
+                legR.position.set(0.12, 0.3, 0);
+                vip.add(legR);
 
                 vip.scale.setScalar(scale);
                 vip.position.set(x, podiumTopY, z);
