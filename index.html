@@ -26,7 +26,7 @@
             height: 100dvh;
             overflow: hidden;
             font-family: 'Noto Sans TC', sans-serif;
-            background-color: #87CEEB;
+            background-color: #64748b;
             user-select: none;
             -webkit-user-select: none;
             touch-action: none;
@@ -126,6 +126,45 @@
 
     <!-- 彩帶與煙火特效畫布 (位於 3D 場景上方、UI 下方) -->
     <canvas id="fx-canvas" class="fixed inset-0 pointer-events-none hidden" style="z-index: 15;"></canvas>
+
+    <!-- 緊急公告：因雨取消運動會、改為正常上課（可手動關閉） -->
+    <div id="emergency-notice" class="hidden fixed inset-0 z-[60] bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6">
+        <div id="emergency-notice-card" class="w-full max-w-lg glass-panel rounded-3xl shadow-2xl border border-white/80 overflow-hidden transform transition-all duration-300 scale-95 opacity-0">
+            <!-- 標題列 -->
+            <div class="bg-gradient-to-r from-red-600 via-red-500 to-rose-600 px-5 py-4 text-white flex items-start justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="text-2xl sm:text-3xl animate-pulse shrink-0">⚠️</span>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="text-lg sm:text-xl font-black tracking-wide">緊急公告</h2>
+                            <span class="px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-bold border border-white/40">重要通知</span>
+                        </div>
+                        <p class="text-[11px] sm:text-xs text-red-50/90 mt-0.5">115學年度三村國小校慶暨親子運動會</p>
+                    </div>
+                </div>
+                <button onclick="closeEmergencyNotice()" aria-label="關閉緊急公告" title="關閉公告" class="shrink-0 w-8 h-8 rounded-full bg-black/20 hover:bg-black/35 flex items-center justify-center text-white font-bold transition active:scale-95">✕</button>
+            </div>
+
+            <!-- 公告內容 -->
+            <div class="px-5 py-5 sm:px-6 sm:py-6 space-y-3.5 bg-white/85">
+                <div class="rounded-2xl bg-red-50 border border-red-200 p-4 text-center">
+                    <p class="text-base sm:text-lg font-black text-red-700 leading-relaxed">因雨勢影響，今日運動會取消</p>
+                    <p class="mt-1.5 text-sm sm:text-base font-bold text-slate-800">更改為正常上課</p>
+                </div>
+                <p class="text-sm sm:text-base text-slate-700 leading-relaxed text-center font-bold">
+                    感謝各位家長與來賓的蒞臨，造成不便，敬請見諒。
+                </p>
+                <div class="rounded-xl bg-slate-100 border border-slate-200 px-4 py-3 text-xs sm:text-sm text-slate-600 leading-relaxed">
+                    📌 請家長依正常上課時間接送孩子，並留意學校後續通知；原訂賽程與活動今日暫停，本站導覽內容僅供參考。
+                </div>
+            </div>
+
+            <!-- 底部動作 -->
+            <div class="px-5 py-3.5 sm:px-6 bg-slate-50 border-t border-slate-200 flex justify-end">
+                <button onclick="closeEmergencyNotice()" class="rounded-xl bg-gradient-to-r from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white px-5 py-2.5 text-sm font-bold shadow-md transition active:scale-95">我知道了，返回導覽</button>
+            </div>
+        </div>
+    </div>
 
     <!-- 頂部標題與導覽列 (自適應手機 / 平板 / 電腦) -->
     <header class="fixed top-0 left-0 right-0 z-20 p-2 sm:p-3 lg:p-4 flex flex-col lg:flex-row justify-between items-stretch lg:items-center gap-1.5 pointer-events-none">
@@ -636,7 +675,7 @@
         let labelElements = {};
         let clouds = [];
         let balloons = [];
-        let snowflakes = []; // 聖誕節飄雪粒子陣列
+        let raindrops = []; // 下大雨雨滴粒子陣列
         let christmasLights = []; // 聖誕燈泡閃爍陣列
         let landmarkPins = []; // 3D 無敵星星地標提示陣列
         let athletes = []; // 小小運動員動畫陣列
@@ -659,8 +698,8 @@
             const container = document.getElementById('canvas-container');
 
             scene = new THREE.Scene();
-            scene.background = new THREE.Color(0x87CEEB);
-            scene.fog = new THREE.FogExp2(0x87CEEB, 0.0045);
+            scene.background = new THREE.Color(0x64748b);
+            scene.fog = new THREE.FogExp2(0x64748b, 0.006);
 
             camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 400);
             updateCameraPosition();
@@ -672,11 +711,11 @@
             renderer.shadowMap.type = THREE.PCFSoftShadowMap;
             container.appendChild(renderer.domElement);
 
-            // 環境光與陽光
-            const ambientLight = new THREE.AmbientLight(0xffffff, 0.68);
+            // 環境光與陽光（陰雨天：光線較弱且偏冷色）
+            const ambientLight = new THREE.AmbientLight(0xdbe4ee, 0.75);
             scene.add(ambientLight);
 
-            const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.92);
+            const dirLight = new THREE.DirectionalLight(0xdbe4ee, 0.45);
             dirLight.position.set(35, 55, 40);
             dirLight.castShadow = true;
             dirLight.shadow.mapSize.width = 2048;
@@ -2573,7 +2612,7 @@
                 balloons.push({ mesh: balloon, baseY: 3.2, phase: idx * 1.1 });
             });
 
-            // ★ 聖誕節場景裝飾：聖誕樹、雪人、聖誕彩燈與飄雪 ★
+            // ★ 聖誕節場景裝飾：聖誕樹、雪人、聖誕彩燈與大雨 ★
             buildChristmasDecorations();
 
             // 天空漂浮白雲
@@ -2594,7 +2633,7 @@
             buildSurroundingCampusStructures();
         }
 
-        // (I-1) 聖誕節限定的 3D 裝飾：聖誕樹、雪人、彩燈與飄雪
+        // (I-1) 聖誕節限定的 3D 裝飾：聖誕樹、雪人、彩燈與大雨
         function buildChristmasDecorations() {
             const xmasGroup = new THREE.Group();
             const darkGreen = new THREE.MeshLambertMaterial({ color: 0x15803d });
@@ -2703,26 +2742,35 @@
 
             scene.add(xmasGroup);
 
-            // 4. 聖誕飄雪粒子（Points 材質，覆蓋整個校園）
-            const snowCount = 900;
-            const positions = new Float32Array(snowCount * 3);
-            for (let i = 0; i < snowCount; i++) {
-                positions[i * 3] = (Math.random() - 0.5) * 150;
-                positions[i * 3 + 1] = Math.random() * 60;
-                positions[i * 3 + 2] = (Math.random() - 0.5) * 150;
+            // 4. 下大雨雨滴（線段材質畫出斜向雨絲，快速落下覆蓋整個校園）
+            const rainCount = 1800;
+            const rainPositions = new Float32Array(rainCount * 6); // 每滴雨有上下兩個端點
+            const rainSpeeds = new Float32Array(rainCount);
+            for (let i = 0; i < rainCount; i++) {
+                const x = (Math.random() - 0.5) * 150;
+                const y = Math.random() * 60;
+                const z = (Math.random() - 0.5) * 150;
+                const len = 0.9 + Math.random() * 0.8;
+                rainPositions[i * 6] = x;
+                rainPositions[i * 6 + 1] = y;
+                rainPositions[i * 6 + 2] = z;
+                rainPositions[i * 6 + 3] = x + 0.18; // 配合風向略微傾斜
+                rainPositions[i * 6 + 4] = y - len;
+                rainPositions[i * 6 + 5] = z;
+                rainSpeeds[i] = 26 + Math.random() * 18; // 雨滴快速落下
             }
-            const snowGeo = new THREE.BufferGeometry();
-            snowGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-            const snowMat = new THREE.PointsMaterial({
-                color: 0xffffff,
-                size: 0.42,
+            const rainGeo = new THREE.BufferGeometry();
+            rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+            const rainMat = new THREE.LineBasicMaterial({
+                color: 0x93c5fd,
                 transparent: true,
-                opacity: 0.85,
+                opacity: 0.55,
                 depthWrite: false
             });
-            const snow = new THREE.Points(snowGeo, snowMat);
-            scene.add(snow);
-            snowflakes.push(snow);
+            const rain = new THREE.LineSegments(rainGeo, rainMat);
+            rain.frustumCulled = false;
+            scene.add(rain);
+            raindrops.push({ mesh: rain, speeds: rainSpeeds });
         }
 
         // (I-2) 學校周遭外圍綠色區塊的運動會與社區建築裝飾
@@ -3134,6 +3182,25 @@
                 mBtn.onclick = () => selectLocation(loc.id);
                 mobileBar.appendChild(mBtn);
             });
+        }
+
+        // 緊急公告：進站時自動顯示，可經由 ✕ 或「我知道了」手動關閉
+        function showEmergencyNotice() {
+            const notice = document.getElementById('emergency-notice');
+            const card = document.getElementById('emergency-notice-card');
+            if (!notice || !card) return;
+            notice.classList.remove('hidden');
+            requestAnimationFrame(() => {
+                card.classList.remove('scale-95', 'opacity-0');
+            });
+        }
+
+        function closeEmergencyNotice() {
+            const notice = document.getElementById('emergency-notice');
+            const card = document.getElementById('emergency-notice-card');
+            if (!notice || !card) return;
+            card.classList.add('scale-95', 'opacity-0');
+            setTimeout(() => notice.classList.add('hidden'), 250);
         }
 
         // 選擇地點：平滑移動鏡頭 + 顯示資訊卡 + 語音播報
@@ -4097,19 +4164,26 @@
                 b.mesh.position.y = b.baseY + Math.sin(elapsed * 2.2 + b.phase) * 0.25;
             });
 
-            // 聖誕節彩燈閃爍 + 飄雪粒子緩緩落下
+            // 聖誕節彩燈閃爍 + 大雨雨滴快速落下
             christmasLights.forEach(l => {
                 const pulse = 0.65 + Math.sin(elapsed * 3 + l.phase) * 0.35;
                 l.mesh.material.opacity = pulse;
                 l.mesh.material.transparent = true;
             });
-            snowflakes.forEach(snow => {
-                const pos = snow.geometry.attributes.position;
-                for (let i = 0; i < pos.count; i++) {
-                    let y = pos.getY(i) - delta * (1.8 + (i % 5) * 0.25);
-                    if (y < 0) y = 55 + Math.random() * 5;
-                    pos.setY(i, y);
-                    pos.setX(i, pos.getX(i) + Math.sin(elapsed * 0.8 + i) * delta * 0.15);
+            raindrops.forEach(rain => {
+                const pos = rain.mesh.geometry.attributes.position;
+                const arr = pos.array;
+                for (let i = 0; i < pos.count; i += 2) {
+                    const fall = rain.speeds[i / 2] * delta;
+                    let topY = arr[i * 3 + 1] - fall;
+                    let bottomY = arr[(i + 1) * 3 + 1] - fall;
+                    if (bottomY < 0) {
+                        const shift = 55 + Math.random() * 8 - topY;
+                        topY += shift;
+                        bottomY += shift;
+                    }
+                    arr[i * 3 + 1] = topY;
+                    arr[(i + 1) * 3 + 1] = bottomY;
                 }
                 pos.needsUpdate = true;
             });
@@ -4347,6 +4421,7 @@
 
         // 啟動 3D 校園場景
         window.onload = function () {
+            showEmergencyNotice();
             init3D();
             onWindowResize();
             initLocationPanelResponsive();
